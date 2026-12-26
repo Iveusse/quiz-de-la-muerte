@@ -3,38 +3,47 @@ import { QUESTIONS } from './questions.js';
 import { BLUFFS, WHO } from './extras.js';
 import { openRoom } from './net.js';
 import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
-import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, flipTheme, themeLabel } from './common.js';
-import { sfx, unlock, setSound } from './sound.js';
+import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, cycleLook, themeLabel } from './common.js';
+import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from './life.js';
+import { sfx, unlock, setSound, soundOn } from './sound.js';
 
 const SAVE = 'qm-game', REVEAL_MS = 15000, TALK_MS = 30000, GRACE_MS = 900, ALIVE_MS = 13000;
 const LEN = { read: 25000, bluff: 60000, bluffVote: 35000, who: 25000, pick: 20000 }, STREAK_FOR_HIT = 3;
-let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now();
+let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.phase !== 'podium' && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
 
 // Avec `table`, pas d'écran de télé : ce moteur tourne sur le téléphone du joueur qui a lancé la partie.
 // table = { id, onState, onStatus }, et la fonction renvoie de quoi lui parler en direct.
-export function startHost(root, resume, table = null) {
-  app = root; local = table; unlock(); stayAwake();
+// from = { code, crew } quand on arrive de l'autre jeu : même salon, mêmes joueurs
+export function startHost(root, resume, table = null, from = null) {
+  app = root; local = table; online = false; lastSecond = -1; allIn = 0; lastTick = Date.now(); sound = soundOn(); swapped = from ? Date.now() : 0; unlock(); stayAwake();
   if (!local) document.body.className = 'host';
   const old = resume && savedGame();
-  G = old || { code: String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, fun: true, teams: 0, players: {}, order: 0, qs: [], n: -1, answers: {} };
+  G = old || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, fun: true, teams: 0, players: {}, order: 0, qs: [], n: -1, answers: {} };
+  if (from) for (const c of from.crew) { G.players[c.id] = { ...c, ...blank(), team: -1 }; G.order = Math.max(G.order, c.joined); }
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
   if (old && TIMED.includes(G.phase)) { G.startedAt = Date.now(); if (['question', 'vote', 'rush'].includes(G.phase)) G.answers = {}; }
   G.ready = G.ready || {};
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + waitMs();
   if (old && G.phase === 'ready') G.nextAt = Date.now() + 3000;
   room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); } });
-  setInterval(tick, 100);
-  setInterval(push, 2000);
+  onStop(() => { clearTimeout(sendTimer); room.close(); });
+  every(tick, 100);
+  every(push, 2000);
   if (local) return { code: G.code, send: onMsg, ctl, push };
-  app.addEventListener('click', onClick);
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); advance(); } });
+  listen(app, 'click', onClick);
+  listen(window, 'keydown', (e) => { if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); advance(); } });
   draw();
 }
 
 const list = () => Object.values(G.players);
 const alive = () => list().filter((p) => Date.now() - p.seen < ALIVE_MS);
+// Passer à l'autre jeu, entre deux parties
+function swap(game) {
+  if (!GAMES[game] || game === 'quiz' || !['lobby', 'podium'].includes(G.phase)) return;
+  nav.swap(game, { role: local ? 'table' : 'host', code: G.code, crew: crewOf(alive()) });
+}
 const chef = () => (G.owner ? G.players[G.owner] : null) || alive().sort((a, b) => a.joined - b.joined)[0];
 const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'];
 const dur = () => G.len || G.secs * 1000;
@@ -64,7 +73,7 @@ function onMsg(m) {
     const name = String(m.name || '').trim().slice(0, 12) || 'Anonyme', seed = Math.abs(Math.floor(Number(m.seed))) || 1;
     const changed = p.name !== name || p.seed !== seed;
     p.name = name; p.seed = seed; p.seen = Date.now();
-    if (fresh || changed) { draw(); soon(); }
+    if (fresh || changed) { draw(); soon(); } else if (Date.now() - swapped < 10000) soon(); // après un changement de jeu, on répond tout de suite
   } else if (m.t === 'bye' && p) {
     p.seen = 0; if (G.phase === 'lobby') delete G.players[m.id];
     draw(); soon();
@@ -94,7 +103,8 @@ function onMsg(m) {
   } else if (m.t === 'rdy' && p && G.phase === 'reveal' && m.n === G.n) {
     p.seen = Date.now(); if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
-  } else if (m.t === 'go' && G.phase !== 'reveal' && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
+  } else if (m.t === 'game' && p && chef()?.id === m.id) swap(m.g);
+  else if (m.t === 'go' && G.phase !== 'reveal' && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
 }
 
 function advance() {
@@ -237,7 +247,7 @@ const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); 
 function push() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
   const state = {
-    mode: G.mode, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [],
+    game: 'quiz', mode: G.mode, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [],
     phase: G.phase, count: G.count, fun: G.fun, teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (timed || show) ? {
@@ -252,6 +262,7 @@ function push() {
 }
 
 function onClick(e) {
+  const g = e.target.closest('[data-game]'); if (g) { unlock(); return swap(g.dataset.game); }
   const b = e.target.closest('[data-do]'); if (!b) return;
   unlock();
   const a = b.dataset.do;
@@ -265,7 +276,7 @@ function ctl(a) {
   if (a === 'secs') { G.secs = { 10: 15, 15: 20, 20: 30, 30: 10 }[G.secs]; draw(); soon(); }
   if (a === 'fun') { G.fun = !G.fun; draw(); soon(); }
   if (a === 'teams') { G.teams = { 0: 2, 2: 3, 3: 4, 4: 0 }[G.teams]; dealTeams(); draw(); soon(); }
-  if (a === 'theme') { flipTheme(); draw(); }
+  if (a === 'theme') { cycleLook(); draw(); }
   if (a === 'sound') { sound = !sound; setSound(sound); draw(); }
   return sound;
 }
@@ -297,7 +308,7 @@ const views = {
   lobby() {
     const ps = list();
     return `<div class="lob"><div class="qr">${qrSvg(G.code)}<p>ou le code <b>${G.code}</b></p></div>
-      <div class="lobr"><h1>${skull()}<span>Quiz de la muerte</span></h1><p class="big">Scanne le QR code pour jouer</p>
+      <div class="lobr"><h1>${skull()}<span>Quiz de la muerte</span></h1><div class="scan"><p class="big">Scanne le QR code pour jouer</p>${gameTabs('quiz', 'data-game')}</div>
       <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
       <div class="pls">${(G.teams ? ps.sort((a, b) => a.team - b.team) : ps).map((p) => chip(p, G.teams ? `<small>${TEAMS[p.team].name}</small>` : '')).join('')}</div></div></div>
       <footer><button data-do="count">${G.count} questions</button><button data-do="secs">${G.secs} s</button><button data-do="teams">${G.teams ? G.teams + ' équipes' : 'Sans équipe'}</button><button data-do="fun">Surprises : ${G.fun ? 'oui' : 'non'}</button><button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="theme">${themeLabel()}</button><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
@@ -350,6 +361,6 @@ const views = {
       <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + (G.teams ? ' gagnent !' : ' gagne !')}</h1>
       <div class="rest">${ps.slice(3).map((p) => `<p><span>${p.rank}. ${esc(p.name)}</span><span>${pts(p.score)}</span></p>`).join('')}</div>
       <div class="aw">${awards().map(([t, n, v]) => `<p>${t} : <b>${esc(n)}</b>, ${v}</p>`).join('')}</div>
-      <button class="go" data-do="next">On rejoue</button></div></div>`;
+      <button data-game="${otherGame('quiz')}">Jouer au ${GAMES[otherGame('quiz')].toLowerCase()}</button><button class="go" data-do="next">On rejoue</button></div></div>`;
   },
 };

@@ -1,22 +1,26 @@
 import { RUSH_N, RUSH_MS } from './rules.js';
 import { openRoom } from './net.js';
 import { startHost } from './host.js';
+import { every, listen, onStop, nav, otherGame, gameTabs, GAMES } from './life.js';
+import { soundOn } from './sound.js';
 import { qrSvg, share } from './invite.js';
-import { esc, pts, LETTERS, LEVELS, store, creature, stayAwake, TEAMS, signed, flipTheme, themeLabel } from './common.js';
+import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe } from './common.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, sound = true, nextAt = 0, draft = '', badSeen = 0, hit = null, rush = [], rt0 = 0, flash = null;
-const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-export function startPlayer(root, c) {
-  app = root; code = c; document.body.className = 'phone';
-  me = store.get('qm-me', null) || { id: uid(), name: '', seed: 1 + Math.floor(Math.random() * 1e6) };
-  form();
+// auto : on arrive de l'autre jeu, le nom est déjà connu
+export function startPlayer(root, c, auto = false) {
+  app = root; code = c; document.body.className = 'phone'; sound = soundOn();
+  S = null; joined = false; last = 0; t0 = 0; mine = null; key = ''; room = null; engine = null; draft = ''; badSeen = 0; hit = null; rush = []; rt0 = 0; flash = null;
+  me = loadMe();
+  if (auto === 'table') return;
+  if (auto && me.name) { joined = true; stayAwake(); connect(); } else form();
 }
 // Partie sans télé : ce téléphone lance la partie et joue aussi
-export function startTable(root, resume) {
-  startPlayer(root, null);
-  const go = () => { engine = startHost(root, resume, { id: me.id, onState, onStatus: () => draw() }); code = engine.code; room = { send: (_, m) => { if (m.t !== 'bye') engine.send(m); } }; };
-  if (resume && me.name) { joined = true; go(); connect(); } else form(go);
+export function startTable(root, resume, from = null) {
+  startPlayer(root, null, !!from && 'table');
+  const go = () => { engine = startHost(root, resume, { id: me.id, onState, onStatus: () => draw() }, from); code = engine.code; room = { send: (_, m) => { if (m.t !== 'bye') engine.send(m); } }; };
+  if ((resume || from) && me.name) { joined = true; go(); connect(); } else form(go);
 }
 function form(before) {
   app.innerHTML = `<form class="ph join"><p class="cy">${code ? 'Partie ' + esc(code) : 'Nouvelle partie'}</p><h1>Ton nom de joueur</h1>
@@ -28,19 +32,19 @@ function form(before) {
   app.querySelector('#re').onclick = () => { me.seed = 1 + Math.floor(Math.random() * 1e6); paint(); };
   app.querySelector('form').onsubmit = (e) => {
     e.preventDefault(); const n = app.querySelector('#nm').value.trim(); if (!n) return;
-    me.name = n; store.set('qm-me', me); joined = true; stayAwake(); if (before) before(); connect();
+    me.name = n; saveMe(me); joined = true; stayAwake(); if (before) before(); connect();
   };
 }
 function connect() {
   last = Date.now();
-  if (!room) room = openRoom(code, { onState, onStatus: (ok) => { if (ok) hi(); draw(); } });
-  setInterval(hi, 4000);
-  setInterval(tick, 100);
-  setInterval(resend, 1200);
+  if (!room) { const r = openRoom(code, { onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
+  every(hi, 4000);
+  every(tick, 100);
+  every(resend, 1200);
   if (engine) { hi(); engine.push(); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hi(); });
-  addEventListener('pagehide', () => room.send('msg', { t: 'bye', id: me.id }));
-  addEventListener('pageshow', hi);
+  listen(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') hi(); });
+  listen(window, 'pagehide', () => room.send('msg', { t: 'bye', id: me.id }));
+  listen(window, 'pageshow', hi);
   draw();
 }
 const hi = () => room.send('msg', { t: 'hi', id: me.id, name: me.name, seed: me.seed });
@@ -51,6 +55,8 @@ function resend() {
   if (S?.phase === 'bluff' && mine?.text && mine.n === S.n && !my()?.a) room.send('msg', { t: 'lie', id: me.id, ...mine });
   if ((S?.phase === 'question' || S?.phase === 'vote') && mine && mine.i !== undefined && mine.n === S.n && !my()?.a) room.send('msg', { t: 'ans', id: me.id, ...mine }); }
 function onState(s) {
+  // L'hôte est passé à l'autre jeu : on le suit, sans rescanner
+  if (s.game && s.game !== 'quiz') return nav.swap(s.game, { role: 'player', code });
   const fresh = !S || S.phase !== s.phase || S.n !== s.n;
   last = Date.now(); S = s; if (fresh) scrollTo(0, 0);
   if (TIMED.includes(s.phase) && fresh) { t0 = performance.now() - (s.len - s.left); mine = null; draft = ''; badSeen = 0; rush = []; flash = null; rt0 = performance.now(); }
@@ -94,7 +100,8 @@ function draw(force) {
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p)}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
   app.querySelectorAll('[data-ru]').forEach((b) => { b.onclick = () => rushAnswer(+b.dataset.ru); });
-  const th = app.querySelector('[data-theme-btn]'); if (th) th.onclick = () => { flipTheme(); th.textContent = themeLabel(); };
+  bindLooks(app);
+  app.querySelectorAll('[data-game]').forEach((b) => { b.onclick = () => room.send('msg', { t: 'game', id: me.id, g: b.dataset.game }); });
   app.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => answer(+b.dataset.i); });
   app.querySelectorAll('[data-ctl]').forEach((b) => { b.onclick = () => { sound = engine.ctl(b.dataset.ctl); draw(); }; });
   const sh = app.querySelector('[data-share]'); if (sh) sh.onclick = async () => { const t = await share(code); if (t) sh.textContent = t; };
@@ -155,9 +162,11 @@ const blow = (p) => {
 const foot = (p) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p><div class="nb"><i></i></div>
   <div class="set">${engine ? `<button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button>` : ''}<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend les autres' : 'Je suis prêt'}</button></div></div>`;
 const teamEnd = (p) => { const w = S.tms.filter((t) => t.rank === 1); return w.length > 1 ? 'Égalité !' : w[0].i === p.team ? 'Ton équipe gagne !' : `Les ${TEAMS[w[0].i].name} gagnent !`; };
+const tabs = () => (S.chef === me.id ? gameTabs('quiz', 'data-game') : '');
+const other = () => (S.chef === me.id ? `<button data-game="${otherGame('quiz')}">Jouer au ${GAMES[otherGame('quiz')].toLowerCase()}</button>` : '');
 const lead = (t) => (S.chef === me.id ? `<button class="go" data-go>${t}</button>` : '');
 const views = {
-  lobby: (p) => `<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${teamPick(p)}<div class="set"><button data-theme-btn>${themeLabel()}</button></div>${lead('Lancer la partie')}`,
+  lobby: (p) => `${tabs()}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${teamPick(p)}${lookPicker()}${lead('Lancer la partie')}`,
   pick: (p) => `${top(p)}${clock()}<p class="cy">Le duel</p><h1>${mine ? 'Duel lancé !' : 'Tu défies qui ?'}</h1><p>4 questions à toute vitesse. Si tu fais mieux que lui, tu prends ses points.</p>
     <div class="tg big">${S.players.filter(rival).map((x) => `<button data-duel="${esc(x.id)}" ${mine ? 'disabled' : ''} class="${mine?.to === x.id ? 'mine' : ''}">${creature(x.seed, x.color)}<span>${dot(x)}${esc(x.name)}<small>${pts(x.score)}</small></span></button>`).join('')}</div><div class="sp"></div>${count()}`,
   ready: (p) => `${top(p)}<div class="mid"><h1>Prépare tes pouces</h1></div>`,
@@ -185,16 +194,16 @@ const views = {
       <p>${S.q.rush ? '' : ok ? `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 && !S.q.rush ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}${duelMsg(p)}
       <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${blow(p)}${foot(p)}`;
   },
-  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(p) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${lead('On rejoue')}`,
+  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(p) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${other()}${lead('On rejoue')}`,
 };
 
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
 const board = () => `${teamBoard()}<div class="tb">${S.players.map((x) => `<div class="${x.id === me.id ? 'meu' : ''}"><span>${x.rank}</span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b><span>${pts(x.score)}</span>${S.phase === 'reveal' ? `<span class="g ${net(x) > 0 ? 'ye' : ''}">${signed(net(x))}</span>` : ''}</div>`).join('')}</div>`;
 const table = {
-  lobby: (p) => `<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>
+  lobby: (p) => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>
     <p class="cy">${S.players.length} joueur${S.players.length > 1 ? 's' : ''}</p>
     <div class="ppl">${S.players.map((x) => `<span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b></span>`).join('')}</div>${teamPick(p)}<div class="sp"></div>
-    ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button></div>` : ''}<div class="set"><button data-theme-btn>${themeLabel()}</button></div>
+    ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button></div>` : ''}${lookPicker()}
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => {
     if (S.q.res) return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
@@ -207,5 +216,5 @@ const table = {
     <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
     ${blow(p)}${board()}<div class="sp"></div>${foot(p)}`; },
   podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${S.teams ? teamEnd(p) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
-    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}<div class="sp"></div>${lead('On rejoue')}`; },
+    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}<div class="sp"></div>${other()}${lead('On rejoue')}`; },
 };

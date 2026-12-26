@@ -42,14 +42,27 @@ export function creature(seed, color, cls = 'crea') {
 export const skull = () => creature(LOGO, '#fff7ea', 'skull');
 const LOGO = 7;
 export const TEAMS = [{ name: 'Calaveras', color: '#ffb02e' }, { name: 'Mariachis', color: '#3fd6c8' }, { name: 'Catrinas', color: '#ff8ac6' }, { name: 'Cactus', color: '#a9dd5c' }];
-// Thème clair ou sombre, réglé sur chaque appareil
-export const theme = () => (store.get('qm-theme', 'dark') === 'light' ? 'light' : 'dark');
-export function applyTheme(t = theme()) {
-  document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#fff3f9' : '#241038');
+// Thèmes de couleurs, réglés sur chaque appareil : [clé, nom, fond, accent]. Couleurs complètes dans themes.css.
+export const LOOKS = [['dark', 'Fiesta', '#241038', '#ff4f9a'], ['light', 'Fiesta claire', '#fff3f9', '#b0106a'], ['cenote', 'Cenote', '#06293a', '#7fe7f2'], ['cempa', 'Cempasúchil', '#3b0d16', '#ff9f1c'], ['desert', 'Désert', '#fcf2e0', '#c4541d'], ['neon', 'Néon', '#08080f', '#f4ff52']];
+const look = () => LOOKS.find((l) => l[0] === store.get('qm-theme', 'dark')) || LOOKS[0];
+export function applyTheme() {
+  document.documentElement.dataset.theme = look()[0];
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', look()[2]);
 }
-export const flipTheme = () => { store.set('qm-theme', theme() === 'light' ? 'dark' : 'light'); applyTheme(); };
-export const themeLabel = () => (theme() === 'light' ? 'Thème clair' : 'Thème sombre');
+export const setTheme = (k) => { store.set('qm-theme', k); applyTheme(); };
+export const cycleLook = () => setTheme(LOOKS[(LOOKS.indexOf(look()) + 1) % LOOKS.length][0]);
+export const themeLabel = () => 'Couleurs : ' + look()[1];
+export const lookPicker = () => `<div class="lk" role="group" aria-label="Thème de couleurs"><span>Couleurs : <b>${look()[1]}</b></span>${LOOKS.map(([k, n, a, b]) => `<button type="button" data-look="${k}" aria-label="${n}" aria-pressed="${k === look()[0]}" style="--a:${a};--b:${b}"><i></i></button>`).join('')}</div>`;
+export function bindLooks(root) {
+  root.querySelectorAll('.lk').forEach((el) => { el.onclick = (e) => {
+    const b = e.target.closest('[data-look]'); if (!b) return;
+    setTheme(b.dataset.look); el.querySelector('span b').textContent = look()[1];
+    el.querySelectorAll('[data-look]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  }; });
+}
+// Identité du joueur, la même pour les deux jeux
+export const loadMe = () => store.get('qm-me', null) || store.get('pb-me', null) || { id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''), name: '', seed: 1 + Math.floor(Math.random() * 1e6) };
+export const saveMe = (me) => store.set('qm-me', me);
 export const signed = (n) => (n > 0 ? '+' + pts(n) : n < 0 ? '-' + pts(-n) : '0');
 let lock = null;
 export async function stayAwake() {

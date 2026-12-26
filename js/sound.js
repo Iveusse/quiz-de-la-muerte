@@ -1,6 +1,7 @@
 let ctx = null, on = true;
 export const unlock = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} };
 export const setSound = (v) => { on = v; };
+export const soundOn = () => on;
 function notes(list, type = 'triangle', vol = 0.16) {
   if (!ctx || !on) return;
   let t = ctx.currentTime + 0.02;

@@ -1,0 +1,27 @@
+/* Commun aux deux jeux : polices, thèmes de couleurs, choix du jeu et du thème. */
+@font-face { font-family: Nunito; src: url(vendor/nunito-600.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Nunito; src: url(vendor/nunito-800.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Ribeye; src: url(vendor/ribeye.woff2) format("woff2"); font-display: swap; }
+/* Pour ajouter un thème : un bloc ici et une ligne dans LOOKS (js/common.js). npm test vérifie les contrastes. */
+:root { --bg: #241038; --panel: #38195a; --dim: #55327b; --ink: #1d0a29; --ye: #ffbe3d; --cy: #6fe6da; --no: #ffa3bd; --dup: #ffb27a; --fg: #ffffff; --hl: #ffbe3d; --good: #b4e56a; --mut: #dccdf0; --deco: url(papel.svg); color-scheme: dark; }
+:root[data-theme=light] { --bg: #fff3f9; --panel: #ffdcec; --dim: #ecd0e6; --fg: #2a1040; --hl: #b0106a; --cy: #005c57; --no: #a80f39; --dup: #7f3b00; --good: #2f6000; --mut: #5d4474; color-scheme: light; }
+:root[data-theme=cenote] { --bg: #06293a; --panel: #0b3d53; --dim: #17566f; --ink: #05202d; --ye: #ffd166; --cy: #7fe7f2; --no: #ffb3a6; --dup: #ffc48f; --hl: #ffd166; --good: #a5f0a0; --mut: #c9e3ed; --deco: url(deco-cenote.svg); }
+:root[data-theme=cempa] { --bg: #3b0d16; --panel: #571823; --dim: #762935; --ink: #2a0709; --ye: #ff9f1c; --cy: #ffe08a; --no: #ffb6c9; --dup: #ffc7a0; --hl: #ffb950; --good: #c9ee80; --mut: #f5d3cf; --deco: url(deco-cempa.svg); }
+:root[data-theme=desert] { --bg: #fcf2e0; --panel: #f6e4c6; --dim: #ecd3a8; --ink: #2a1608; --ye: #f0a13a; --fg: #3a2210; --hl: #9a340a; --cy: #0a5a52; --no: #a00f36; --dup: #754000; --good: #355c00; --mut: #5d4329; --deco: url(deco-desert.svg); color-scheme: light; }
+:root[data-theme=neon] { --bg: #08080f; --panel: #17172b; --dim: #2b2b4d; --ink: #08080f; --ye: #f4ff52; --cy: #4de8ff; --no: #ff94b4; --dup: #ffb066; --hl: #ff85e3; --good: #7dff8a; --mut: #c8c8e6; --deco: url(deco-neon.svg); }
+
+.gm { display: flex; gap: 4px; padding: 4px; background: var(--panel); border-radius: 18px; }
+.gm button, .ph .gm button { flex: 1; min-height: 52px; padding: 8px 14px; font-size: 20px; background: none; border-radius: 14px; white-space: nowrap; } .gm button[aria-pressed=true], .ph .gm button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
+.tv .gm { padding: .4rem; gap: .4rem; border-radius: 1.6rem; flex: none; } .tv .gm button { min-height: 0; padding: .7rem 2rem; font-size: 2.6rem; border-radius: 1.3rem; }
+.scan { display: flex; align-items: center; justify-content: space-between; gap: 2rem; } .tv .scan .big { margin: 0; }
+.lk { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .lk span { flex: 1 1 100%; font-size: 18px; } .lk span b { color: var(--hl); }
+.lk button, .ph .lk button { width: 44px; height: 44px; min-height: 0; flex: none; padding: 5px; border-radius: 50%; background: none; } .lk i { display: block; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--mut); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); } .lk button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--fg); }
+.podr [data-game] { margin-top: auto; } .podr [data-game] + .go { margin-top: 0; }
+
+/* Scanner de QR code */
+.cam { position: fixed; inset: 0; z-index: 5; background: #000; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; padding: 20px 20px max(26px, env(safe-area-inset-bottom)); }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .cam .aim { position: absolute; left: 50%; top: 42%; width: min(66vw, 300px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #ffbe3d; border-radius: 28px; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .45); }
+.cam p { position: relative; max-width: 420px; text-align: center; font-size: 20px; font-weight: 700; line-height: 1.35; } .cam button { position: relative; width: 100%; max-width: 420px; min-height: 56px; font-size: 20px; background: #fff; color: #1d0a29; } .cam.ko { justify-content: center; } .cam.ko video, .cam.ko .aim { display: none; }
+
+/* Accueil : tout tenir sur un écran de téléphone */
+.start { gap: 10px; padding-top: 66px; } .start .skull { width: 92px; height: 100px; } .start h1 { font-size: min(36px, 8.6vw); margin-bottom: 2px; white-space: nowrap; } .start > p { margin-bottom: 0; font-size: 17px; }

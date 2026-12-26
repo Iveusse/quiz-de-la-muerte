@@ -8,6 +8,6 @@ export function qrSvg(code) {
 }
 export async function share(code) {
   const url = inviteUrl(code);
-  if (navigator.share) { try { await navigator.share({ title: 'Quiz de la muerte', text: 'Rejoins ma partie de Quiz de la muerte', url }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
+  if (navigator.share) { try { await navigator.share({ title: 'Jeux de la muerte', text: 'Rejoins ma partie', url }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
   try { await navigator.clipboard.writeText(url); return 'Lien copié'; } catch { return url; }
 }

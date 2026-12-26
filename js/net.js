@@ -9,8 +9,8 @@ export function openRoom(code, { onState, onMsg, onStatus }) {
     if (closed) return;
     const mine = client.channel('quiz-muerte-' + code, { config: { broadcast: { self: false, ack: false } } });
     ch = mine;
-    if (onState) mine.on('broadcast', { event: 'state' }, (m) => onState(m.payload));
-    if (onMsg) mine.on('broadcast', { event: 'msg' }, (m) => onMsg(m.payload));
+    if (onState) mine.on('broadcast', { event: 'state' }, (m) => { if (!closed) onState(m.payload); });
+    if (onMsg) mine.on('broadcast', { event: 'msg' }, (m) => { if (!closed) onMsg(m.payload); });
     mine.subscribe((s) => {
       if (closed || ch !== mine) return;
       ready = s === 'SUBSCRIBED';

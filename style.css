@@ -1,9 +1,4 @@
-/* Nunito : ronde et nette, lisible de loin. Ribeye : réservée aux grands titres. */
-@font-face { font-family: Nunito; src: url(vendor/nunito-600.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Nunito; src: url(vendor/nunito-800.woff2) format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: Ribeye; src: url(vendor/ribeye.woff2) format("woff2"); font-display: swap; }
-:root { --bg: #241038; --panel: #38195a; --dim: #55327b; --ink: #1d0a29; --ye: #ffbe3d; --cy: #6fe6da; --no: #ffa3bd; --fg: #fff; --hl: #ffbe3d; --good: #b4e56a; --mut: #dccdf0; color-scheme: dark; }
-:root[data-theme=light] { --bg: #fff3f9; --panel: #ffdcec; --dim: #ecd0e6; --fg: #2a1040; --hl: #b0106a; --cy: #006b66; --no: #b5123f; --good: #3a7300; --mut: #5d4474; color-scheme: light; }
+/* Quiz. Polices et couleurs dans themes.css. */
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: var(--bg); color: var(--fg); }
 body { font-family: Nunito, system-ui, sans-serif; font-weight: 400; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; font-variant-numeric: tabular-nums; }
@@ -28,7 +23,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--fg); outlin
 html:has(body.host) { font-size: min(calc(100vw / 128), calc(100vh / 72)); }
 body.host { overflow: hidden; display: grid; place-items: center; }
 .tv { position: relative; width: 128rem; height: 72rem; padding: 5rem 5.6rem 3rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; font-size: 2.8rem; line-height: 1.2; }
-.tv::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3.6rem; background: url(papel.svg) repeat-x top left / auto 100%; }
+.tv::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3.6rem; background: var(--deco) repeat-x top left / auto 100%; }
 .tv.lobby, .tv.ready, .tv.podium { padding-top: 9rem; } .tv.lobby::before, .tv.ready::before, .tv.podium::before { height: 7.4rem; }
 .tv button { padding: 1.3rem 2.2rem; font-size: 2.6rem; border-radius: 1.4rem; }
 .tv header, .tv footer { display: flex; justify-content: space-between; align-items: center; gap: 2rem; }
@@ -93,7 +88,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .pa.fog { filter: blur(16px); pointer-events: none; }
 .ph .mid { gap: 12px; } .giant .crea { width: 150px; height: 164px; } .ph .huge { font-size: 72px; font-weight: 700; line-height: 1; } .res.good .huge, .tres.good .n { color: var(--good); } .res.bad .huge, .tres.bad .n { color: var(--no); }
 .lect { font-size: 31px !important; line-height: 1.3; } .ro { display: grid; gap: 8px; } .ro b { color: var(--o); margin-right: 8px; } .lie { display: grid; gap: 12px; }
-.start { justify-content: center; padding-top: 74px; } .start::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 54px; background: url(papel.svg) repeat-x top center; } .start .skull { width: 132px; height: 144px; align-self: center; } .start h1 { text-align: center; font-size: 38px; color: var(--hl); margin-bottom: 8px; } .start > p { text-align: center; margin-bottom: 8px; color: var(--mut); } .start form { margin-top: 12px; display: grid; gap: 8px; } .start form div { display: flex; gap: 12px; }
+.start { justify-content: center; padding-top: 74px; } .start::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 54px; background: var(--deco) repeat-x top center; } .start .skull { width: 132px; height: 144px; align-self: center; } .start h1 { text-align: center; font-size: 38px; color: var(--hl); margin-bottom: 8px; } .start > p { text-align: center; margin-bottom: 8px; color: var(--mut); } .start form { margin-top: 12px; display: grid; gap: 8px; } .start form div { display: flex; gap: 12px; }
 .inv { display: grid; gap: 10px; text-align: center; } .qrp svg { display: block; width: min(56vw, 25dvh, 250px); margin: 0 auto; background: #fff; border-radius: 14px; } .ph.lobby > .go { position: sticky; bottom: 14px; flex: none; box-shadow: 0 0 0 14px var(--bg); }
 .ppl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; } .ppl span { display: flex; align-items: center; gap: 8px; min-width: 0; } .ppl .crea { width: 36px; height: 39px; }
 .ppl b, .tb b, .tg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

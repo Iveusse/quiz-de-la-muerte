@@ -1,21 +1,48 @@
-import { $, skull, applyTheme, flipTheme, themeLabel } from './common.js';
-import { startHost, savedGame } from './host.js';
-import { startPlayer, startTable } from './player.js';
+import { $, skull, store, applyTheme, lookPicker, bindLooks } from './common.js';
+import { stopAll, nav, gameTabs } from './life.js';
+import { scan } from './scan.js';
+import * as quizHost from './host.js';
+import * as quizPlayer from './player.js';
+import * as bacHost from './bac/host.js';
+import * as bacPlayer from './bac/player.js';
 
-applyTheme();
+const MODS = { quiz: { ...quizHost, ...quizPlayer }, bac: { ...bacHost, ...bacPlayer } };
+const TEXT = { quiz: 'Cet écran pose les questions, les autres répondent au téléphone.', bac: 'Cet écran donne la lettre et les thèmes, les autres écrivent au téléphone.' };
 const app = $('#app'), code = new URLSearchParams(location.search).get('p');
-if (/^\d{4}$/.test(code || '')) startPlayer(app, code);
-else {
-  const old = savedGame();
-  document.body.className = 'home';
-  app.innerHTML = `<main class="ph start">${skull()}<h1>Quiz de la muerte</h1>
-    <button class="go" id="new">Avec une télé</button><p>Cet écran pose les questions, les autres jouent au téléphone.</p>
+applyTheme();
+// Chaque jeu a sa feuille de style, une seule est active à la fois
+const dress = (game) => document.querySelectorAll('link[data-game]').forEach((l) => { l.media = l.dataset.game === game ? 'all' : 'not all'; });
+
+// Change de jeu sur place : le salon, les joueurs, le son et le plein écran restent
+nav.swap = (game, { role, code, crew }) => {
+  if (!MODS[game]) return;
+  stopAll(); dress(game); store.set('last-game', game);
+  const m = MODS[game];
+  if (role === 'player') m.startPlayer(app, code, true);
+  else if (role === 'table') m.startTable(app, false, { code, crew });
+  else m.startHost(app, false, null, { code, crew });
+};
+function open(game, start) { dress(game); store.set('last-game', game); start(MODS[game]); }
+
+// Le code reste dans l'adresse, pour revenir dans la partie si la page se recharge
+function join(c) { history.replaceState(null, '', '?p=' + c); open('quiz', (m) => m.startPlayer(app, c)); }
+
+function home(game) {
+  const saved = Object.entries(MODS).map(([k, m]) => [k, m.savedGame()]).filter((x) => x[1]);
+  dress('quiz'); document.body.className = 'home';
+  app.innerHTML = `<main class="ph start">${skull()}<h1>Jeux de la muerte</h1>${gameTabs(game, 'data-pick')}
+    <button class="go" id="new">Avec une télé</button><p>${TEXT[game]}</p>
     <button class="go" id="tab">Sans télé</button><p>Autour de la table : tu lances la partie et tu joues aussi.</p>
-    ${old ? `<button id="old">Reprendre la partie ${old.code}</button>` : ''}
-    <form><label for="cd">Rejoindre avec un code</label><div><input id="cd" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="0000"><button>Jouer</button></div></form><button id="th">${themeLabel()}</button></main>`;
-  $('#th').onclick = (e) => { flipTheme(); e.target.textContent = themeLabel(); };
-  $('#new').onclick = () => startHost(app);
-  $('#tab').onclick = () => startTable(app);
-  if (old) $('#old').onclick = () => (old.mode === 'table' ? startTable : startHost)(app, true);
-  $('form').onsubmit = (e) => { e.preventDefault(); location.search = '?p=' + $('#cd').value; };
+    ${saved.map(([k, g]) => `<button data-old="${k}">Reprendre le ${k === 'quiz' ? 'quiz' : 'petit bac'} (${g.code})</button>`).join('')}
+    <form><label for="cd">Rejoindre une partie</label><button type="button" id="sc">Scanner le QR code</button><div><input id="cd" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="ou le code" aria-label="Code à 4 chiffres"><button>Jouer</button></div></form>${lookPicker()}</main>`;
+  bindLooks(app);
+  app.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => home(b.dataset.pick); });
+  $('#new').onclick = () => open(game, (m) => m.startHost(app));
+  $('#tab').onclick = () => open(game, (m) => m.startTable(app));
+  saved.forEach(([k, g]) => { $(`[data-old=${k}]`).onclick = () => open(k, (m) => (g.mode === 'table' ? m.startTable : m.startHost)(app, true)); });
+  $('#sc').onclick = () => scan(join);
+  $('form').onsubmit = (e) => { e.preventDefault(); join($('#cd').value); };
 }
+// Le code ne dit pas à quel jeu on joue : si ce n'est pas le bon, le téléphone bascule tout seul
+if (/^\d{4}$/.test(code || '')) open('quiz', (m) => m.startPlayer(app, code));
+else home(store.get('last-game', 'quiz') === 'bac' ? 'bac' : 'quiz');
