@@ -130,7 +130,7 @@ const views = {
   lobby: (p) => `<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${lead('Lancer la partie')}`,
   ready: (p) => `${top(p)}<div class="mid"><h1>Prépare tes pouces</h1></div>`,
   read: (p) => { const r = S.players.find((x) => x.id === S.q.reader); return r?.id === me.id
-    ? `${top(p)}${clock()}<p class="cy">À toi de lire à voix haute, tu es le seul à voir la question</p><h1 class="lect">${esc(S.q.text)}</h1><div class="sp"></div><p>Tu ne réponds pas, mais tu gagnes la moyenne des autres. Alors lis bien !</p><button class="go" data-read>C'est lu, top chrono !</button>`
+    ? `${top(p)}${clock()}<p class="cy">À toi de lire à voix haute, tu es le seul à voir la question</p><h1 class="lect">${esc(S.q.text)}</h1><div class="sp"></div><p>Tu ne réponds pas, mais tu gagnes la moyenne de ceux qui trouvent. Alors lis bien !</p><button class="go" data-read>C'est lu, top chrono !</button>`
     : `${top(p)}${clock()}<div class="mid"><div class="giant">${creature(r?.seed || 1, r?.color)}</div><h1>Écoute ${esc(r?.name || '')}</h1><p>La question ne s'affichera pas, il faut tendre l'oreille.</p></div>`; },
   bluff: (p) => `${top(p)}${clock()}<p class="cy">Le bluff</p><h1>${esc(S.q.text)}</h1>${mine ? `<div class="mid"><p>Ton bluff est parti :</p><h1 class="ye">${esc(mine.text)}</h1><p>Garde un air innocent.</p></div>`
     : `<form class="lie"><label for="lie">Invente une fausse réponse crédible. +250 points par joueur piégé.</label><input id="lie" maxlength="45" autocomplete="off" required>${p.bad ? '<p class="alert">Trop proche de la vérité ! Trouve autre chose.</p>' : ''}<button class="go">Envoyer mon bluff</button></form>`}<div class="sp"></div>${count()}`,
@@ -141,7 +141,7 @@ const views = {
     <div class="pa">${S.q.opts.map((o, i) => `<button data-i="${i}" class="opt o${i} ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine ? 'disabled' : ''}><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>${S.mode === 'table' ? count() : ''}`,
   reveal: (p) => {
     if (S.q.res) return `${top(p)}<div class="mid res ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><div class="huge">${p.gain ? '+' + pts(p.gain) : 0}</div><p>Regarde la télé, ça va parler.</p></div>${blow(p)}${foot(p)}`;
-    if (S.q.reader === me.id) return `${top(p)}<div class="mid res good"><h1>Merci pour la lecture</h1><div class="huge">+${pts(p.gain)}</div><p>C'est la moyenne des autres.</p></div>${blow(p)}${foot(p)}`;
+    if (S.q.reader === me.id) return `${top(p)}<div class="mid res good"><h1>Merci pour la lecture</h1><div class="huge">+${pts(p.gain)}</div><p>${p.gain ? "C'est la moyenne de ceux qui ont trouvé." : "Personne n'a trouvé, donc zéro pour tout le monde."}</p></div>${blow(p)}${foot(p)}`;
     const ok = p.a === S.ok, above = S.players.filter((x) => x.score > p.score).pop();
     return `${top(p)}<div class="mid res ${ok ? 'good' : 'bad'}"><h1>${ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><div class="huge">${ok ? '+' + pts(p.gain) : '0'}</div>
       <p>${ok ? `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}

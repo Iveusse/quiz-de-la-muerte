@@ -20,7 +20,7 @@ Quiz de culture générale à plusieurs. La télé pose les questions, chacun r�
 - Une bonne réponse vaut 500 points, plus jusqu'à 500 selon la rapidité. Une erreur vaut 0.
 - Même barème pour toutes les difficultés. La partie va du facile au difficile.
 - Manches surprises à partir de 3 joueurs (réglage « Surprises ») :
-  - **Le lecteur** (3e, 8e, 13e...) : un joueur lit la question à voix haute, les autres n'ont que les réponses. Il gagne la moyenne des autres.
+  - **Le lecteur** (3e, 8e, 13e...) : un joueur lit la question à voix haute, les autres n'ont que les réponses. Il gagne la moyenne de ceux qui ont bien répondu.
   - **Qui de nous ?** (5e, 15e...) : chacun vote pour un joueur, 500 points si on vote comme la majorité.
   - **Le bluff** (10e, 20e...) : chacun invente une fausse réponse, puis on vote. 750 points pour la vérité, 250 par joueur piégé.
 - **Coup bas** : toutes les 3 bonnes réponses d'affilée, on peut voler 300 points ou embrumer l'écran d'un joueur pendant 4 secondes.

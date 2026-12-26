@@ -71,3 +71,8 @@ export function whoScores(votes) {
   for (const [id, i] of Object.entries(votes)) if (top.includes(i)) gain[id] = WHO_PTS;
   return { gain, top };
 }
+// Le lecteur ne répond pas : il gagne la moyenne des bonnes réponses, les erreurs ne comptent pas
+export function readerScore(gains) {
+  const g = gains.filter((x) => x > 0);
+  return g.length ? Math.round(g.reduce((a, b) => a + b, 0) / g.length / 5) * 5 : 0;
+}

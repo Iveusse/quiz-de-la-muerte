@@ -2,7 +2,7 @@ import { qrSvg } from './invite.js';
 import { QUESTIONS } from './questions.js';
 import { BLUFFS, WHO } from './extras.js';
 import { openRoom } from './net.js';
-import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, STEAL_PTS, MAX_PLAYERS } from './rules.js';
+import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, STEAL_PTS, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake } from './common.js';
 import { sfx, unlock, setSound } from './sound.js';
 
@@ -145,19 +145,18 @@ function reveal() {
     else { q.res.sort((a, b) => b.ok - a.ok || b.v.length - a.v.length); for (const o of q.opts) for (const id of o.by) if (G.players[id]) G.players[id].trapped += Object.values(votes).filter((i) => q.opts[i] === o).length; }
     for (const p of list()) { p.gain = gain[p.id] || 0; p.score += p.gain; }
   } else {
-    let sum = 0, nb = 0;
+    const gains = [];
     for (const p of list()) {
       if (p.id === q.reader) continue;
       const a = G.answers[p.id], ok = !!a && a.i === q.ok;
       p.gain = a ? score(ok, a.ms, dur()) : 0; p.score += p.gain;
-      if (Date.now() - p.seen < ALIVE_MS) { sum += p.gain; nb++; }
+      gains.push(p.gain);
       p.streak = ok ? p.streak + 1 : 0; p.best = Math.max(p.best, p.streak);
       if (ok) { p.good++; p.time += a.ms; }
       if (G.fun && ok && p.streak % STREAK_FOR_HIT === 0 && list().length > 1) p.tok = Math.min(2, p.tok + 1);
       p.fog = '';
     }
-    // Le lecteur ne répond pas : il gagne la moyenne des autres, donc il a intérêt à bien lire
-    const r = G.players[q.reader]; if (r) { r.gain = nb ? Math.round(sum / nb / 5) * 5 : 0; r.score += r.gain; }
+    const r = G.players[q.reader]; if (r) { r.gain = readerScore(gains); r.score += r.gain; }
   }
   G.phase = 'reveal'; G.ready = {}; G.nextAt = Date.now() + waitMs(); sfx.reveal(); commit();
 }

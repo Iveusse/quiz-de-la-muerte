@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores } from '../js/rules.js';
+import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore } from '../js/rules.js';
 import { QUESTIONS } from '../js/questions.js';
 import { BLUFFS, WHO } from '../js/extras.js';
 import { shuffle } from '../js/common.js';
@@ -43,3 +43,4 @@ test('qui de nous', () => {
   assert.deepEqual(whoScores({ a: 1, b: 1, c: 0 }), { gain: { a: 500, b: 500 }, top: [1] });
   assert.deepEqual(whoScores({ a: 1, b: 2, c: 0 }), { gain: {}, top: [] });
 });
+test('lecteur', () => { assert.equal(readerScore([900, 0, 800, 0]), 850); assert.equal(readerScore([0, 0]), 0); assert.equal(readerScore([]), 0); });
