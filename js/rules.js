@@ -31,13 +31,14 @@ export function pickQuestions(all, count, seen, shuffle) {
 }
 
 // Manches surprises : 5e, 15e... Qui de nous, 7e, 17e... duel, 10e, 20e... bluff, et le lecteur en 3e, 8e, 13e...
-export function plannedKind(n, fun, active) {
+// aloud = false : pas de question lue à voix haute, pour jouer à distance
+export function plannedKind(n, fun, active, aloud = true) {
   if (!fun || active < 3) return 'quiz';
   const i = n + 1;
   if (i % 10 === 5) return 'who';
   if (i % 10 === 7) return 'duel';
   if (i % 10 === 0) return 'bluff';
-  return i % 5 === 3 ? 'reader' : 'quiz';
+  return aloud && i % 5 === 3 ? 'reader' : 'quiz';
 }
 export const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(le |la |les |un |une |des |du |de la |de l'|l'|d'|en )/, '').replace(/[^a-z0-9]/g, '');
 // Trop proche de la vérité pour servir de piège ?

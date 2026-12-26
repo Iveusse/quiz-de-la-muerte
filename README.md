@@ -17,14 +17,18 @@ Deux jeux à plusieurs, chacun sur son téléphone, avec ou sans télé : le **q
 
 ### Changer de jeu
 
-Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d'un jeu à l'autre. Le salon, le code et les joueurs restent, personne ne rescanne. Les points repartent de zéro.
+Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d'un jeu à l'autre. Le salon, le code et les joueurs restent, personne ne rescanne. Le score de la partie repart de zéro, pas le total du salon.
+
+### Total du salon
+
+À chaque fin de partie, les points s'ajoutent au total du salon, quiz et petit bac confondus, avec le nombre de victoires. Il s'affiche à partir de la deuxième partie. En équipe, chacun garde ses propres points et toute l'équipe gagnante prend une victoire. Un nouveau salon repart de zéro (`js/tally.js`).
 
 ## Règles du quiz
 
 - Une bonne réponse vaut 500 points, plus jusqu'à 500 selon la rapidité. Une erreur vaut 0.
 - Même barème pour toutes les difficultés. La partie va du facile au difficile.
 - Manches surprises à partir de 3 joueurs (réglage « Surprises ») :
-  - **Le lecteur** (3e, 8e, 13e...) : un joueur lit la question à voix haute, les autres n'ont que les réponses. Il gagne la moyenne de ceux qui ont bien répondu.
+  - **Le lecteur** (3e, 8e, 13e...) : un joueur lit la question à voix haute, les autres n'ont que les réponses. Il gagne la moyenne de ceux qui ont bien répondu. Pour jouer à distance, le réglage « Lecture » le coupe sans toucher aux autres surprises.
   - **Qui de nous ?** (5e, 15e...) : chacun vote pour un joueur, 500 points si on vote comme la majorité.
   - **Le duel** (7e, 17e...) : chacun choisit un adversaire, puis 4 questions de 8 secondes, chacun à son rythme. Si on fait mieux que lui, on prend les points qu'il vient de gagner (300 de son total s'il a tout raté).
   - **Le bluff** (10e, 20e...) : chacun invente une fausse réponse, puis on vote. 750 points pour la vérité, 250 par joueur piégé.

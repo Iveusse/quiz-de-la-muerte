@@ -1,6 +1,7 @@
 import { openRoom } from '../net.js';
 import { startHost } from './host.js';
 import { every, listen, onStop, nav, otherGame, gameTabs, GAMES } from '../life.js';
+import { totalList, totalNote } from '../tally.js';
 import { soundOn } from '../sound.js';
 import { qrSvg, share } from '../invite.js';
 import { THEMES, PEOPLE } from './themes.js';
@@ -192,7 +193,7 @@ const theft = (i) => (aim === i
   ? `<div class="stl"><p>Tu voles le mot de qui ? S'il est valide, tu prends ses points et il a 0.</p><div class="who2">${S.players.filter((x) => x.id !== me.id).map((x) => `<button type="button" data-victim="${esc(x.id)}">${creature(x.seed, x.color)}<span>${esc(x.name)}</span></button>`).join('')}</div><button type="button" data-unaim>Annuler</button></div>`
   : `<div class="stl on"><p>Tu voles le mot de <b>${esc(nameOf(sheet.steal.to))}</b></p><button type="button" data-unaim>Annuler</button></div>`);
 const views = {
-  lobby: (p) => `${tabs()}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${boss() ? "Tu es le premier arrivé, c'est toi qui choisis les thèmes et qui lances." : 'Regarde la télé, ça va commencer.'}</p></div>${themes('Première manche')}${sets()}${lead('Lancer la partie')}`,
+  lobby: (p) => `${tabs()}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${boss() ? "Tu es le premier arrivé, c'est toi qui choisis les thèmes et qui lances." : 'Regarde la télé, ça va commencer.'}</p></div>${totalNote(S.tot, me.id)}${themes('Première manche')}${sets()}${lead('Lancer la partie')}`,
   ready: (p) => `${top(p)}<div class="mid"><p class="cy">Manche ${S.n + 1} sur ${S.rounds}</p><div class="let" data-spin>?</div><ul>${S.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
   write: (p) => sheet.done
     ? `${top(p)}<div class="hd"><b class="let">${S.letter}</b>${clock()}</div><h1>C'est rendu !</h1><div class="my">${sheet.a.map((c, i) => `<div><p><small>${esc(S.themes[i])}</small><b>${sheet.steal?.i === i ? 'Vole ' + esc(nameOf(sheet.steal.to)) : esc(c.w.trim()) || '...'}</b></p></div>`).join('')}</div>${count()}<div class="sp"></div><button data-edit>Corriger mes réponses</button>`
@@ -205,17 +206,17 @@ const views = {
     <div class="sp"></div><div class="ft">${count()}<button class="${chk.ok ? '' : 'go'}" data-ok>${chk.ok ? 'Validé, on attend les autres' : chk.no.length ? 'Valider mes refus' : vote ? 'Tout est bon' : 'Suivant'}</button></div>`;
   },
   reveal: (p) => `${top(p)}${mine(p)}${place(p)}${boss() ? themes('Prochaine manche') : ''}<div class="sp"></div>${foot(p)}`,
-  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${other()}${lead('On rejoue')}`,
+  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${totalList(S.tot, me.id)}${other()}${lead('On rejoue')}`,
 };
 
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
 const board = () => `<div class="tb">${S.players.map((x) => `<div class="${x.id === me.id ? 'meu' : ''}"><span>${x.rank}</span>${creature(x.seed, x.color)}<b>${esc(x.name)}</b><span>${pts(x.score)}</span>${S.phase === 'reveal' ? `<span class="g ${x.gain ? 'ye' : ''}">${x.gain ? '+' + pts(x.gain) : 0}</span>` : ''}</div>`).join('')}</div>`;
 const table = {
-  lobby: () => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>
+  lobby: () => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>${totalNote(S.tot, me.id)}
     <p class="cy">${plural(S.players.length, 'joueur')}</p>
     <div class="ppl">${S.players.map((x) => `<span>${creature(x.seed, x.color)}<b>${esc(x.name)}</b></span>`).join('')}</div>${themes('Thèmes de la première manche')}${sets()}<div class="sp"></div>
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => `${mine(p)}${board()}${themes('Prochaine manche')}<div class="sp"></div>${foot(p)}`,
   podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
-    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}<div class="sp"></div>${other()}${lead('On rejoue')}`; },
+    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}${totalList(S.tot, me.id)}<div class="sp"></div>${other()}${lead('On rejoue')}`; },
 };

@@ -29,6 +29,7 @@ test('tirage : facile vers difficile, varié, pas de redite', () => {
 });
 test('manches surprises', () => {
   assert.deepEqual([...Array(10).keys()].map((n) => plannedKind(n, true, 4)), ['quiz', 'quiz', 'reader', 'quiz', 'who', 'quiz', 'duel', 'reader', 'quiz', 'bluff']);
+  assert.deepEqual([...Array(10).keys()].map((n) => plannedKind(n, true, 4, false)), ['quiz', 'quiz', 'quiz', 'quiz', 'who', 'quiz', 'duel', 'quiz', 'quiz', 'bluff']);
   assert.equal(plannedKind(4, true, 2), 'quiz'); assert.equal(plannedKind(4, false, 9), 'quiz');
 });
 test('bluff', () => {

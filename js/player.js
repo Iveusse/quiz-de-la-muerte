@@ -2,6 +2,7 @@ import { RUSH_N, RUSH_MS } from './rules.js';
 import { openRoom } from './net.js';
 import { startHost } from './host.js';
 import { every, listen, onStop, nav, otherGame, gameTabs, GAMES } from './life.js';
+import { totalList, totalNote } from './tally.js';
 import { soundOn } from './sound.js';
 import { qrSvg, share } from './invite.js';
 import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe } from './common.js';
@@ -96,7 +97,7 @@ function draw(force) {
   if (!joined) return;
   const lost = Date.now() - last > 9000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
+  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.aloud, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p)}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
   app.querySelectorAll('[data-ru]').forEach((b) => { b.onclick = () => rushAnswer(+b.dataset.ru); });
@@ -166,7 +167,7 @@ const tabs = () => (S.chef === me.id ? gameTabs('quiz', 'data-game') : '');
 const other = () => (S.chef === me.id ? `<button data-game="${otherGame('quiz')}">Jouer au ${GAMES[otherGame('quiz')].toLowerCase()}</button>` : '');
 const lead = (t) => (S.chef === me.id ? `<button class="go" data-go>${t}</button>` : '');
 const views = {
-  lobby: (p) => `${tabs()}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${teamPick(p)}${lookPicker()}${lead('Lancer la partie')}`,
+  lobby: (p) => `${tabs()}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${totalNote(S.tot, me.id)}${teamPick(p)}${lookPicker()}${lead('Lancer la partie')}`,
   pick: (p) => `${top(p)}${clock()}<p class="cy">Le duel</p><h1>${mine ? 'Duel lancé !' : 'Tu défies qui ?'}</h1><p>4 questions à toute vitesse. Si tu fais mieux que lui, tu prends ses points.</p>
     <div class="tg big">${S.players.filter(rival).map((x) => `<button data-duel="${esc(x.id)}" ${mine ? 'disabled' : ''} class="${mine?.to === x.id ? 'mine' : ''}">${creature(x.seed, x.color)}<span>${dot(x)}${esc(x.name)}<small>${pts(x.score)}</small></span></button>`).join('')}</div><div class="sp"></div>${count()}`,
   ready: (p) => `${top(p)}<div class="mid"><h1>Prépare tes pouces</h1></div>`,
@@ -194,16 +195,16 @@ const views = {
       <p>${S.q.rush ? '' : ok ? `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 && !S.q.rush ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}${duelMsg(p)}
       <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${blow(p)}${foot(p)}`;
   },
-  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(p) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${other()}${lead('On rejoue')}`,
+  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(p) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${totalList(S.tot, me.id)}${other()}${lead('On rejoue')}`,
 };
 
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
 const board = () => `${teamBoard()}<div class="tb">${S.players.map((x) => `<div class="${x.id === me.id ? 'meu' : ''}"><span>${x.rank}</span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b><span>${pts(x.score)}</span>${S.phase === 'reveal' ? `<span class="g ${net(x) > 0 ? 'ye' : ''}">${signed(net(x))}</span>` : ''}</div>`).join('')}</div>`;
 const table = {
-  lobby: (p) => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>
+  lobby: (p) => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>${totalNote(S.tot, me.id)}
     <p class="cy">${S.players.length} joueur${S.players.length > 1 ? 's' : ''}</p>
     <div class="ppl">${S.players.map((x) => `<span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b></span>`).join('')}</div>${teamPick(p)}<div class="sp"></div>
-    ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button></div>` : ''}${lookPicker()}
+    ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>${S.fun ? `<button data-ctl="aloud">Question lue à voix haute : ${S.aloud ? 'oui' : 'non'}</button>` : ''}</div>` : ''}${lookPicker()}
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => {
     if (S.q.res) return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
@@ -216,5 +217,5 @@ const table = {
     <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
     ${blow(p)}${board()}<div class="sp"></div>${foot(p)}`; },
   podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${S.teams ? teamEnd(p) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
-    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}<div class="sp"></div>${other()}${lead('On rejoue')}`; },
+    ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}${totalList(S.tot, me.id)}<div class="sp"></div>${other()}${lead('On rejoue')}`; },
 };

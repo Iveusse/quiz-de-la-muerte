@@ -27,7 +27,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .tv.lobby, .tv.ready, .tv.podium { padding-top: 9rem; } .tv.lobby::before, .tv.ready::before, .tv.podium::before { height: 7.4rem; }
 .tv button { padding: 1.3rem 2.2rem; font-size: 2.6rem; border-radius: 1.4rem; }
 .tv header, .tv footer { display: flex; justify-content: space-between; align-items: center; gap: 2rem; }
-.lobby footer { gap: 1.2rem; } .tv.lobby footer button { font-size: 2.2rem; padding: 1.4rem 1.3rem; white-space: nowrap; } .tv.lobby footer .go { margin-left: auto; font-size: 3.2rem; padding: 1.2rem 3.4rem; }
+.tv.lobby footer { align-items: flex-end; } .opt2 { display: flex; flex-wrap: wrap; gap: 1rem; } .tv.lobby footer button { font-size: 2.4rem; padding: 1rem 1.8rem; white-space: nowrap; } .tv.lobby footer .go { font-size: 3.4rem; padding: 1.6rem 4rem; }
 .time { display: flex; align-items: center; gap: 2rem; color: var(--hl); font-weight: 700; }
 .tv .time { font-size: 3.2rem; } .tv .bar { gap: .7rem; } .tv .bar i { height: 1.8rem; } .tv .sec { font-size: 5.4rem; line-height: 1; min-width: 6.4rem; text-align: right; }
 .qt { font-size: 5.2rem; text-align: center; } .tv.pick .qt { font-size: 9rem; color: var(--hl); }

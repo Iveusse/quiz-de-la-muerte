@@ -25,3 +25,11 @@
 
 /* Accueil : tout tenir sur un écran de téléphone */
 .start { gap: 10px; padding-top: 66px; } .start .skull { width: 92px; height: 100px; } .start h1 { font-size: min(36px, 8.6vw); margin-bottom: 2px; white-space: nowrap; } .start > p { margin-bottom: 0; font-size: 17px; }
+
+/* Total du salon */
+.tot { display: grid; gap: 4px; } .tot > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; border-radius: 10px; line-height: 1.2; } .tot .meu { background: var(--dim); } .tot b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tot small { color: var(--mut); font-size: 17px; white-space: nowrap; } .tot strong { color: var(--hl); } .tot span { width: 24px; text-align: right; } .tot .crea { width: 30px; height: 33px; }
+.tl { display: grid; gap: 6px; background: var(--panel); border-radius: 14px; padding: 12px; } .tn { font-size: 18px; }
+.tv.podium > h1 { font-family: Ribeye, Nunito, serif; font-weight: 400; font-size: 5.4rem; color: var(--hl); } .tv.podium > footer { padding-bottom: 2.6rem; } .tv.podium > footer .go { margin-left: auto; }
+.tv .tot { flex: 1; align-content: start; gap: .6rem 3rem; font-size: 3rem; } .tv .tot > div { gap: 1.4rem; padding: .35rem 1.6rem; background: var(--panel); border-radius: 1.2rem; } .tv .tot .crea { width: 4rem; height: 4.4rem; } .tv .tot span { width: 3.4rem; } .tv .tot small { font-size: 2.3rem; } .tv .tot strong { min-width: 11rem; text-align: right; }
+.tv .tot.two { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, auto); grid-auto-flow: column; font-size: 2.6rem; }
+.podr [data-do=board] { margin-top: auto; } .podr [data-do=board] ~ button { margin-top: 0; }

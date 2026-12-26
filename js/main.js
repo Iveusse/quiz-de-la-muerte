@@ -14,13 +14,13 @@ applyTheme();
 const dress = (game) => document.querySelectorAll('link[data-game]').forEach((l) => { l.media = l.dataset.game === game ? 'all' : 'not all'; });
 
 // Change de jeu sur place : le salon, les joueurs, le son et le plein écran restent
-nav.swap = (game, { role, code, crew }) => {
+nav.swap = (game, { role, code, crew, tally }) => {
   if (!MODS[game]) return;
   stopAll(); dress(game); store.set('last-game', game);
   const m = MODS[game];
   if (role === 'player') m.startPlayer(app, code, true);
-  else if (role === 'table') m.startTable(app, false, { code, crew });
-  else m.startHost(app, false, null, { code, crew });
+  else if (role === 'table') m.startTable(app, false, { code, crew, tally });
+  else m.startHost(app, false, null, { code, crew, tally });
 };
 function open(game, start) { dress(game); store.set('last-game', game); start(MODS[game]); }
 
