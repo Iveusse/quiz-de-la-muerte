@@ -19,13 +19,19 @@ Quiz de culture générale à plusieurs. La télé pose les questions, chacun r�
 
 - Une bonne réponse vaut 500 points, plus jusqu'à 500 selon la rapidité. Une erreur vaut 0.
 - Même barème pour toutes les difficultés. La partie va du facile au difficile.
-- Après chaque réponse : une explication, puis la question suivante arrive toute seule au bout de 15 secondes (`REVEAL_MS` dans `js/host.js`), ou plus tôt si tout le monde a touché « Je suis prêt ».
+- Manches surprises à partir de 3 joueurs (réglage « Surprises ») :
+  - **Le lecteur** (3e, 8e, 13e...) : un joueur lit la question à voix haute, les autres n'ont que les réponses. Il gagne la moyenne des autres.
+  - **Qui de nous ?** (5e, 15e...) : chacun vote pour un joueur, 500 points si on vote comme la majorité.
+  - **Le bluff** (10e, 20e...) : chacun invente une fausse réponse, puis on vote. 750 points pour la vérité, 250 par joueur piégé.
+- **Coup bas** : toutes les 3 bonnes réponses d'affilée, on peut voler 300 points ou embrumer l'écran d'un joueur pendant 4 secondes.
+- Après chaque réponse : une explication, puis la question suivante arrive toute seule au bout de 15 secondes, ou 30 après un vote (`REVEAL_MS` et `TALK_MS` dans `js/host.js`), ou plus tôt si tout le monde a touché « Je suis prêt ».
 - Les questions déjà vues sur l'écran de la télé passent en dernier.
 
 ## Technique
 
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères, aucune table), réglé dans `js/config.js`.
+- Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
 - `npm test` vérifie les points, le tirage et le format des questions.
 - `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), police Jersey 20 (OFL).

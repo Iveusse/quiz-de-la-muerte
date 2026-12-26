@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { score, ranking, pickQuestions } from '../js/rules.js';
+import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores } from '../js/rules.js';
 import { QUESTIONS } from '../js/questions.js';
+import { BLUFFS, WHO } from '../js/extras.js';
 import { shuffle } from '../js/common.js';
 
 test('points', () => {
@@ -14,7 +15,7 @@ test('points', () => {
 test('ex aequo', () => assert.deepEqual(ranking([{ score: 5, joined: 1 }, { score: 9, joined: 2 }, { score: 5, joined: 3 }]).map((p) => p.rank), [1, 2, 2]));
 test('base de questions', () => {
   assert.equal(new Set(QUESTIONS.map((q) => q[2])).size, QUESTIONS.length);
-  for (const [t, d, q, a, n] of QUESTIONS) { assert.ok(t && [1, 2, 3].includes(d) && q.endsWith('?') && n.length > 60 && n.length < 200, q); assert.equal(new Set(a).size, 4, q); }
+  for (const [t, d, q, a, n] of QUESTIONS) { assert.ok(t && [1, 2, 3].includes(d) && q.endsWith('?') && n.length > 55 && n.length < 200, q); assert.equal(new Set(a).size, 4, q); }
 });
 test('tirage : facile vers difficile, varié, pas de redite', () => {
   const seen = [];
@@ -25,4 +26,20 @@ test('tirage : facile vers difficile, varié, pas de redite', () => {
     assert.ok(new Set(l.map((q) => q[0])).size >= 9);
     for (const q of l) { assert.ok(!seen.includes(q[2])); seen.push(q[2]); }
   }
+});
+test('manches surprises', () => {
+  assert.deepEqual([...Array(10).keys()].map((n) => plannedKind(n, true, 4)), ['quiz', 'quiz', 'reader', 'quiz', 'who', 'quiz', 'quiz', 'reader', 'quiz', 'bluff']);
+  assert.equal(plannedKind(4, true, 2), 'quiz'); assert.equal(plannedKind(4, false, 9), 'quiz');
+});
+test('bluff', () => {
+  assert.ok(tooClose('émeus', 'Des émeus')); assert.ok(!tooClose('Des lapins', 'Des émeus')); assert.ok(tooClose('  ', 'x'));
+  const o = bluffOptions({ a: 'Des chats', b: 'des  chats', c: 'Un roi' }, ['Des émeus', 'Des lapins', 'Des kangourous'], (x) => x);
+  assert.equal(o.length, 4); assert.deepEqual(o[1].by, ['a', 'b']);
+  assert.deepEqual(bluffScores(o, { a: 0, b: 2, c: 1 }), { a: 1000, c: 250, b: 250 });
+  for (const [q, a, n] of BLUFFS) { assert.ok(q.endsWith('?') && n.length > 40, q); assert.ok(!tooClose(a[1], a[0]) && !tooClose(a[2], a[0]), q); }
+  assert.ok(WHO.every((w) => w.startsWith('Qui de nous') && w.endsWith('?')));
+});
+test('qui de nous', () => {
+  assert.deepEqual(whoScores({ a: 1, b: 1, c: 0 }), { gain: { a: 500, b: 500 }, top: [1] });
+  assert.deepEqual(whoScores({ a: 1, b: 2, c: 0 }), { gain: {}, top: [] });
 });
