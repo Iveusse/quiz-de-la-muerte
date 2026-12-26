@@ -3,6 +3,7 @@ import { openRoom } from './net.js';
 import { startHost } from './host.js';
 import { every, listen, onStop, nav, otherGame, gameTabs, GAMES } from './life.js';
 import { totalList, totalNote } from './tally.js';
+import { probe } from './report.js';
 import { soundOn } from './sound.js';
 import { qrSvg, share } from './invite.js';
 import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe } from './common.js';
@@ -14,6 +15,7 @@ export function startPlayer(root, c, auto = false) {
   app = root; code = c; document.body.className = 'phone'; sound = soundOn();
   S = null; joined = false; last = 0; t0 = 0; mine = null; key = ''; room = null; engine = null; draft = ''; badSeen = 0; hit = null; rush = []; rt0 = 0; flash = null;
   me = loadMe();
+  probe.get = () => ({ jeu: 'quiz', partie: code, mode: S?.mode, phase: S?.phase, lance_la_partie: !!engine, dernier_message_s: last ? Math.round((Date.now() - last) / 1000) : null, moi: me.id, etat: S });
   if (auto === 'table') return;
   if (auto && me.name) { joined = true; stayAwake(); connect(); } else form();
 }

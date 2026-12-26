@@ -3,9 +3,9 @@ import { store, pts, skull } from './common.js';
 
 // Compteurs : un numéro au hasard par navigateur, et les parties lancées et finies. Jamais de nom ni de réponse.
 // Rien n'est compté en local ou pendant les tests, et le jeu continue si l'envoi échoue.
-const LIVE = 'iveusse.github.io';
+export const LIVE = 'iveusse.github.io';
 const uuid = () => crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
-const rpc = (name, body) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const rpc = (name, body, keepalive = true) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', keepalive, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const count = (name, body) => { if (location.hostname === LIVE) rpc(name, body).catch(() => {}); };
 
 export function countVisit() {

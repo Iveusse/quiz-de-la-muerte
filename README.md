@@ -52,6 +52,7 @@ Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d
 
 ## Technique
 
+- Retours des joueurs (`js/report.js`) : commentaire, contexte et écran affiché, rangés dans `muerte.reports` (`supabase/retours.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
 - Scanner (`js/scan.js`) : lecteur du navigateur s'il existe, sinon jsQR. L'image reste sur le téléphone.
 - Six thèmes de couleurs au choix sur chaque appareil : Fiesta, Fiesta claire, Cenote, Cempasúchil, Désert et Néon. Pour en ajouter un : un bloc dans `themes.css` et une ligne dans `LOOKS` (`js/common.js`).
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.

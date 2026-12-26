@@ -2,6 +2,7 @@ import { openRoom } from '../net.js';
 import { startHost } from './host.js';
 import { every, listen, onStop, nav, otherGame, gameTabs, GAMES } from '../life.js';
 import { totalList, totalNote } from '../tally.js';
+import { probe } from '../report.js';
 import { soundOn } from '../sound.js';
 import { qrSvg, share } from '../invite.js';
 import { THEMES, PEOPLE } from './themes.js';
@@ -18,6 +19,7 @@ export function startPlayer(root, c, auto = false) {
   app = root; code = c; document.body.className = 'phone'; sound = soundOn();
   S = null; joined = false; last = 0; t0 = 0; key = ''; room = null; engine = null; sheet = null; chk = null; picking = 0; aim = -1;
   me = loadMe();
+  probe.get = () => ({ jeu: 'bac', partie: code, mode: S?.mode, phase: S?.phase, lance_la_partie: !!engine, dernier_message_s: last ? Math.round((Date.now() - last) / 1000) : null, moi: me.id, etat: S });
   if (auto === 'table') return;
   if (auto && me.name) { joined = true; stayAwake(); connect(); } else form();
 }

@@ -1,6 +1,7 @@
 import { $, skull, store, applyTheme, lookPicker, bindLooks } from './common.js';
 import { stopAll, nav, gameTabs } from './life.js';
 import { countVisit, showStats } from './stats.js';
+import { openReport, reportTab } from './report.js';
 import { scan } from './scan.js';
 import * as quizHost from './host.js';
 import * as quizPlayer from './player.js';
@@ -12,6 +13,7 @@ const TEXT = { quiz: 'Cet écran pose les questions, les autres répondent au t�
 const app = $('#app'), code = new URLSearchParams(location.search).get('p');
 applyTheme();
 countVisit();
+reportTab();
 // Chaque jeu a sa feuille de style, une seule est active à la fois
 const dress = (game) => document.querySelectorAll('link[data-game]').forEach((l) => { l.media = l.dataset.game === game ? 'all' : 'not all'; });
 
@@ -36,7 +38,8 @@ function home(game) {
     <button class="go" id="new">Avec une télé</button><p>${TEXT[game]}</p>
     <button class="go" id="tab">Sans télé</button><p>Autour de la table : tu lances la partie et tu joues aussi.</p>
     ${saved.map(([k, g]) => `<button data-old="${k}">Reprendre le ${k === 'quiz' ? 'quiz' : 'petit bac'} (${g.code})</button>`).join('')}
-    <form><label for="cd">Rejoindre une partie</label><button type="button" id="sc">Scanner le QR code</button><div><input id="cd" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="ou le code" aria-label="Code à 4 chiffres"><button>Jouer</button></div></form>${lookPicker()}</main>`;
+    <form><label for="cd">Rejoindre une partie</label><button type="button" id="sc">Scanner le QR code</button><div><input id="cd" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="ou le code" aria-label="Code à 4 chiffres"><button>Jouer</button></div></form>${lookPicker()}<button id="rp">Signaler un problème, proposer une idée</button></main>`;
+  $('#rp').onclick = openReport;
   bindLooks(app);
   app.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => home(b.dataset.pick); });
   $('#new').onclick = () => open(game, (m) => m.startHost(app));
