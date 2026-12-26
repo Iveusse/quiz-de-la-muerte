@@ -1,5 +1,6 @@
 import { $, skull, store, applyTheme, lookPicker, bindLooks } from './common.js';
 import { stopAll, nav, gameTabs } from './life.js';
+import { countVisit, showStats } from './stats.js';
 import { scan } from './scan.js';
 import * as quizHost from './host.js';
 import * as quizPlayer from './player.js';
@@ -10,6 +11,7 @@ const MODS = { quiz: { ...quizHost, ...quizPlayer }, bac: { ...bacHost, ...bacPl
 const TEXT = { quiz: 'Cet écran pose les questions, les autres répondent au téléphone.', bac: 'Cet écran donne la lettre et les thèmes, les autres écrivent au téléphone.' };
 const app = $('#app'), code = new URLSearchParams(location.search).get('p');
 applyTheme();
+countVisit();
 // Chaque jeu a sa feuille de style, une seule est active à la fois
 const dress = (game) => document.querySelectorAll('link[data-game]').forEach((l) => { l.media = l.dataset.game === game ? 'all' : 'not all'; });
 
@@ -44,5 +46,6 @@ function home(game) {
   $('form').onsubmit = (e) => { e.preventDefault(); join($('#cd').value); };
 }
 // Le code ne dit pas à quel jeu on joue : si ce n'est pas le bon, le téléphone bascule tout seul
-if (/^\d{4}$/.test(code || '')) open('quiz', (m) => m.startPlayer(app, code));
+if (new URLSearchParams(location.search).has('stats')) showStats(app);
+else if (/^\d{4}$/.test(code || '')) open('quiz', (m) => m.startPlayer(app, code));
 else home(store.get('last-game', 'quiz') === 'bac' ? 'bac' : 'quiz');

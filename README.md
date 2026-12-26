@@ -56,7 +56,8 @@ Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d
 - Six thèmes de couleurs au choix sur chaque appareil : Fiesta, Fiesta claire, Cenote, Cempasúchil, Désert et Néon. Pour en ajouter un : un bloc dans `themes.css` et une ligne dans `LOOKS` (`js/common.js`).
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
-- Les échanges passent par Supabase Realtime (messages éphémères, aucune table), réglé dans `js/config.js`.
+- Les échanges passent par Supabase Realtime (messages éphémères), réglé dans `js/config.js`.
+- Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
 - Petit bac : thèmes dans `js/bac/themes.js`, règles dans `js/bac/rules.js`. Les réponses à vérifier sont envoyées à Wikipédia et au Wiktionnaire, sans nom de joueur (`js/bac/lookup.js`).

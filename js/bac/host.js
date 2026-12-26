@@ -6,6 +6,7 @@ import { score, ranking, same, verdicts, settleSteals, refused, needed, needRule
 import { esc, pts, COLORS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
 import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from '../life.js';
+import { countGame } from '../stats.js';
 import { newTally, addGame, totals, totalScreen } from '../tally.js';
 import { sfx, unlock, setSound, soundOn } from '../sound.js';
 
@@ -113,6 +114,7 @@ const seen = () => store.get('pb-seen', []);
 function mix() { G.next = pickThemes(THEMES, NB, [...seen(), ...G.next], shuffle); }
 function start() {
   if (!alive().length) return;
+  countGame(G, 'bac', alive().length);
   for (const p of list()) Object.assign(p, blank());
   G.n = -1; G.used = []; sfx.start(); next();
 }
@@ -180,6 +182,7 @@ function reveal() {
 // Fin de partie : on ajoute les points au total du salon. La télé montre le podium, puis le total.
 function finish() {
   const won = ranking(list()).filter((p) => p.rank === 1);
+  countGame(G, 'bac', alive().length, true);
   addGame(G.tally, list(), won.map((p) => p.id));
   G.phase = 'podium'; G.board = false; G.boardAt = G.tally.n > 1 ? Date.now() + BOARD_MS : 0; sfx.win(); commit();
 }

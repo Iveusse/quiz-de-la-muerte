@@ -5,6 +5,7 @@ import { openRoom } from './net.js';
 import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, cycleLook, themeLabel } from './common.js';
 import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from './life.js';
+import { countGame } from './stats.js';
 import { newTally, addGame, totals, totalScreen } from './tally.js';
 import { sfx, unlock, setSound, soundOn } from './sound.js';
 
@@ -122,6 +123,7 @@ const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, 
 const toQuiz = ([theme, level, text, a, note]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; };
 function start() {
   if (!alive().length) return;
+  countGame(G, 'quiz', alive().length);
   G.qs = pickQuestions(QUESTIONS, G.count, store.get('qm-seen', []), shuffle)
     .map(toQuiz);
   for (const p of list()) Object.assign(p, blank());
@@ -212,6 +214,7 @@ function lobby() { G.phase = 'lobby'; G.n = -1; G.qs = []; G.answers = {}; commi
 function finish() {
   const best = tms().filter((t) => t.rank === 1).map((t) => t.i);
   const won = G.teams ? list().filter((p) => best.includes(p.team)) : ranking(list()).filter((p) => p.rank === 1);
+  countGame(G, 'quiz', alive().length, true);
   addGame(G.tally, list(), won.map((p) => p.id));
   G.phase = 'podium'; G.board = false; G.boardAt = G.tally.n > 1 ? Date.now() + BOARD_MS : 0; sfx.win(); commit();
 }

@@ -33,3 +33,6 @@
 .tv .tot { flex: 1; align-content: start; gap: .6rem 3rem; font-size: 3rem; } .tv .tot > div { gap: 1.4rem; padding: .35rem 1.6rem; background: var(--panel); border-radius: 1.2rem; } .tv .tot .crea { width: 4rem; height: 4.4rem; } .tv .tot span { width: 3.4rem; } .tv .tot small { font-size: 2.3rem; } .tv .tot strong { min-width: 11rem; text-align: right; }
 .tv .tot.two { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, auto); grid-auto-flow: column; font-size: 2.6rem; }
 .podr [data-do=board] { margin-top: auto; } .podr [data-do=board] ~ button { margin-top: 0; }
+
+/* Page des chiffres */
+.nb1 { background: var(--panel); border-radius: 16px; padding: 14px 18px; display: grid; gap: 4px; } .nb1 strong { font-size: 52px; line-height: 1; color: var(--hl); } .nb1 b { font-size: 21px; margin-bottom: 6px; } .nb1 div { display: flex; justify-content: space-between; }
