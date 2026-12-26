@@ -32,6 +32,8 @@ export function openReport() {
   el.innerHTML = `<form role="dialog" aria-modal="true" aria-label="Signaler ou proposer"><h2>Un souci, une idée ?</h2>
     <div class="gm" role="group" aria-label="Type de message"><button type="button" data-kind="probleme" aria-pressed="true">Un problème</button><button type="button" data-kind="idee" aria-pressed="false">Une idée</button></div>
     <label for="rp-t">Raconte en quelques mots</label><textarea id="rp-t" rows="4" maxlength="2000" placeholder="Que s'est-il passé ?"></textarea>
+    <label for="rp-m">Ton email, si tu veux qu'on te réponde (facultatif)</label><input id="rp-m" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="prenom@exemple.fr">
+    <p class="hint1">Il ne sert qu'à te répondre et il est effacé au bout de 90 jours.</p>
     <label class="ck1"><input type="checkbox" id="rp-e" checked><span>Joindre mon écran, avec les prénoms et réponses affichés</span></label>
     <p class="hint1">Sont aussi envoyés : ton nom de joueur, ton type de téléphone et l'état de la partie.</p>
     <p class="err" role="status"></p>
@@ -51,11 +53,12 @@ export function openReport() {
   f.onsubmit = async (e) => {
     e.preventDefault(); const message = t.value.trim(), withScreen = el.querySelector('#rp-e').checked;
     if (!message && (kind === 'idee' || !withScreen)) { err.textContent = 'Écris au moins quelques mots.'; t.focus(); return; }
+    const email = el.querySelector('#rp-m').value.trim(), contact = email ? { email } : {};
     send.disabled = true; send.textContent = 'Envoi...'; err.textContent = '';
     const { etat, ...rest } = infos;
     try {
       if (location.hostname !== LIVE) throw new Error('local');
-      const r = await rpc('muerte_report', { genre: kind, message, infos: withScreen ? infos : rest, ecran: withScreen ? ecran : null }, false);
+      const r = await rpc('muerte_report', { genre: kind, message, infos: { ...(withScreen ? infos : rest), ...contact }, ecran: withScreen ? ecran : null }, false);
       if (!r.ok || (await r.json()) !== true) throw new Error(r.status);
       f.innerHTML = '<h2>Merci !</h2><p>C\'est bien envoyé.</p><div class="rb"><button type="button" class="go">Retour au jeu</button></div>';
       f.querySelector('button').onclick = close; setTimeout(close, 4000);
