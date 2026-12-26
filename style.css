@@ -91,3 +91,10 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .ft { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 max(16px, env(safe-area-inset-bottom)); margin-bottom: calc(-1 * max(24px, env(safe-area-inset-bottom))); display: grid; gap: 10px; }
 .win { display: flex; align-items: center; gap: 18px; } .win .crea { width: 84px; height: 84px; }
 .start p { margin-bottom: 8px; }
+
+/* Compte à rebours entre deux questions */
+.nb { background: var(--dim); } .nb i { display: block; width: 100%; height: 100%; background: var(--ye); transition: width .12s linear; }
+.tv .nx { flex: 1; } .tv .nx p { display: flex; justify-content: space-between; font-size: 3.4rem; } .tv .nb { height: 1.6rem; margin-top: .8rem; }
+.ph .nb { height: 14px; } .nxl { display: flex; justify-content: space-between; } .exp { line-height: 1.3; }
+.note { line-height: 1.2; } .reveal:has(.two) .note { font-size: 2.7rem; }
+@media (prefers-reduced-motion: reduce) { .nb i { transition: none; } }

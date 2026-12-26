@@ -14,7 +14,7 @@ test('points', () => {
 test('ex aequo', () => assert.deepEqual(ranking([{ score: 5, joined: 1 }, { score: 9, joined: 2 }, { score: 5, joined: 3 }]).map((p) => p.rank), [1, 2, 2]));
 test('base de questions', () => {
   assert.equal(new Set(QUESTIONS.map((q) => q[2])).size, QUESTIONS.length);
-  for (const [t, d, q, a, n] of QUESTIONS) { assert.ok(t && [1, 2, 3].includes(d) && q.endsWith('?') && typeof n === 'string', q); assert.equal(new Set(a).size, 4, q); }
+  for (const [t, d, q, a, n] of QUESTIONS) { assert.ok(t && [1, 2, 3].includes(d) && q.endsWith('?') && n.length > 60 && n.length < 200, q); assert.equal(new Set(a).size, 4, q); }
 });
 test('tirage : facile vers difficile, varié, pas de redite', () => {
   const seen = [];

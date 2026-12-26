@@ -56,7 +56,13 @@ function onState(s) {
 const left = () => S.secs * 1000 - (performance.now() - t0);
 function tick() {
   if (Date.now() - last > 9000 !== !!app.querySelector('.lost')) draw(true);
-  const nx = app.querySelector('[data-next]'); if (nx && S) nx.textContent = S.paused ? 'En pause' : `La suite dans ${Math.max(0, Math.ceil((nextAt - Date.now()) / 1000))} s`;
+  const nx = app.querySelector('[data-next]');
+  if (nx && S) {
+    const ms = Math.max(0, nextAt - Date.now()), r = S.players.filter((p) => p.r).length;
+    nx.textContent = S.paused ? 'En pause' : `${S.n + 1 < S.total ? 'Question suivante' : 'Podium'} dans ${Math.ceil(ms / 1000)} s`;
+    app.querySelector('[data-rd]').textContent = r ? `${r} prêt${r > 1 ? 's' : ''}` : '';
+    if (!S.paused) app.querySelector('.nb i').style.width = (ms / S.wait) * 100 + '%';
+  }
   const an = app.querySelector('[data-ans]'); if (an && S) an.textContent = `${S.players.filter((p) => p.a).length} sur ${S.players.length} ont répondu`;
   if (S?.phase !== 'question') return;
   const s = Math.max(0, Math.ceil(left() / 1000)), n = app.querySelector('[data-left]');
@@ -67,12 +73,13 @@ function draw(force) {
   if (!joined) return;
   const lost = Date.now() - last > 9000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, S?.phase, S?.n, mine, S?.chef === me.id, p?.score, p?.rank, p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color]), S?.count, S?.secs, S?.paused, sound]);
+  const k = JSON.stringify([lost, S?.phase, S?.n, mine, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color]), S?.count, S?.secs, S?.paused, sound]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p)}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
   app.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => answer(+b.dataset.i); });
   app.querySelectorAll('[data-ctl]').forEach((b) => { b.onclick = () => { sound = engine.ctl(b.dataset.ctl); draw(); }; });
   const sh = app.querySelector('[data-share]'); if (sh) sh.onclick = async () => { const t = await share(code); if (t) sh.textContent = t; };
+  const rd = app.querySelector('[data-rdy]'); if (rd) rd.onclick = () => { rd.disabled = true; rd.textContent = 'On attend les autres'; room.send('msg', { t: 'rdy', id: me.id, n: S.n }); };
   const go = app.querySelector('[data-go]'); if (go) go.onclick = () => { go.disabled = true; setTimeout(() => { go.disabled = false; }, 1500); room.send('msg', { t: 'go', id: me.id, phase: S.phase, n: S.n }); };
   if (S?.phase === 'question') tick();
 }
@@ -83,6 +90,8 @@ function answer(i) {
 }
 const wait = () => `<div class="mid"><h1>${S && S.players.length >= 16 ? 'La partie est complète' : 'On cherche la partie...'}</h1><p>Partie ${esc(code)}</p></div>`;
 const top = (p) => `<header><span class="who">${creature(p.seed, p.color)}${esc(p.name)}</span><span>${pts(p.score)} pts</span></header>`;
+const foot = (p) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p><div class="nb"><i></i></div>
+  <div class="set">${engine ? `<button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button>` : ''}<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend les autres' : 'Je suis prêt'}</button></div></div>`;
 const lead = (t) => (S.chef === me.id ? `<button class="go" data-go>${t}</button>` : '');
 const views = {
   lobby: (p) => `<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${esc(p.name)}, t'es dedans !</h1><p>${S.chef === me.id ? "Tu es le premier arrivé, c'est toi qui lances quand tout le monde est là." : 'Regarde la télé, ça va commencer.'}</p></div>${lead('Lancer la partie')}`,
@@ -94,7 +103,7 @@ const views = {
     const ok = p.a === S.ok, above = S.players.filter((x) => x.score > p.score).pop();
     return `${top(p)}<div class="mid res ${ok ? 'good' : 'bad'}"><h1>${ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><div class="huge">${ok ? '+' + pts(p.gain) : '0'}</div>
       <p>${ok ? `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}
-      <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${lead(S.n + 1 < S.total ? 'Question suivante' : 'Voir le podium')}`;
+      <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${foot(p)}`;
   },
   podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${lead('On rejoue')}`,
 };
@@ -108,8 +117,8 @@ const table = {
     ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button></div>` : ''}
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => { const ok = p.a === S.ok; return `<div class="tres ${ok ? 'good' : 'bad'}"><h1>${ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><span class="n">${ok ? '+' + pts(p.gain) : 0}</span></div>
-    <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p>${esc(S.note)}</p>` : ''}
-    ${board()}<div class="sp"></div><div class="ft"><p class="cen" data-next></p>${engine ? `<div class="set"><button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button><button class="go" data-go>${S.n + 1 < S.total ? 'Suivante' : 'Podium'}</button></div>` : ''}</div>`; },
+    <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
+    ${board()}<div class="sp"></div>${foot(p)}`; },
   podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
     ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}<div class="sp"></div>${lead('On rejoue')}`; },
 };

@@ -5,7 +5,7 @@ import { score, ranking, pickQuestions, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake } from './common.js';
 import { sfx, unlock, setSound } from './sound.js';
 
-const SAVE = 'qm-game', REVEAL_MS = 9000, GRACE_MS = 900, ALIVE_MS = 13000;
+const SAVE = 'qm-game', REVEAL_MS = 15000, GRACE_MS = 900, ALIVE_MS = 13000;
 let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now();
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.phase !== 'podium' && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
@@ -19,6 +19,7 @@ export function startHost(root, resume, table = null) {
   G = old || { code: String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, players: {}, order: 0, qs: [], n: -1, answers: {} };
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
   if (old && G.phase === 'question') { G.startedAt = Date.now(); G.answers = {}; }
+  G.ready = G.ready || {};
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + REVEAL_MS;
   if (old && G.phase === 'ready') G.nextAt = Date.now() + 3000;
   room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); } });
@@ -57,7 +58,10 @@ function onMsg(m) {
     p.seen = Date.now();
     G.answers[m.id] = { i: m.i, ms: Math.min(Math.max(Number(m.ms) || 0, 0), dur()) };
     sfx.answer(); draw(); soon();
-  } else if (m.t === 'go' && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
+  } else if (m.t === 'rdy' && p && G.phase === 'reveal' && m.n === G.n) {
+    p.seen = Date.now(); if (G.ready[m.id]) return;
+    G.ready[m.id] = true; sfx.answer(); draw(); soon();
+  } else if (m.t === 'go' && G.phase !== 'reveal' && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
 }
 
 function advance() {
@@ -89,7 +93,7 @@ function reveal() {
     p.streak = ok ? p.streak + 1 : 0; p.best = Math.max(p.best, p.streak);
     if (ok) { p.good++; p.time += a.ms; }
   }
-  G.phase = 'reveal'; G.nextAt = Date.now() + REVEAL_MS; sfx.reveal(); commit();
+  G.phase = 'reveal'; G.ready = {}; G.nextAt = Date.now() + REVEAL_MS; sfx.reveal(); commit();
 }
 function lobby() { G.phase = 'lobby'; G.n = -1; G.qs = []; G.answers = {}; commit(); }
 function commit() { G.savedAt = Date.now(); store.set(SAVE, G); draw(); push(); }
@@ -110,7 +114,10 @@ function tick() {
     if (s !== lastSecond) { if (s <= 5 && s > 0) sfx.tick(); lastSecond = s; live(s); }
   } else if (G.phase === 'reveal') {
     if (G.paused) return;
-    if (now >= G.nextAt) next(); else live(Math.ceil((G.nextAt - now) / 1000));
+    // Tout le monde est prêt : inutile d'attendre la fin du compte à rebours
+    const here = alive(), all = here.length > 0 && here.every((p) => G.ready[p.id]);
+    const bar = !local && app.querySelector('.nb i'); if (bar) bar.style.width = Math.max(0, ((G.nextAt - now) / REVEAL_MS) * 100) + '%';
+    if (now >= G.nextAt || all) next(); else live(Math.ceil((G.nextAt - now) / 1000));
   }
 }
 function live(s) {
@@ -129,12 +136,12 @@ const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); 
 function push() {
   const q = G.qs[G.n], c = chef(), show = G.phase === 'reveal';
   const state = {
-    mode: G.mode, paused: !!G.paused, note: show ? q.note : '', aw: G.phase === 'podium' ? awards() : [],
+    mode: G.mode, paused: !!G.paused, note: show ? q.note : '', wait: REVEAL_MS, aw: G.phase === 'podium' ? awards() : [],
     phase: G.phase, count: G.count, n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: G.phase === 'question' ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (G.phase === 'question' || show) ? { text: q.text, opts: q.opts, theme: q.theme, level: q.level } : null,
     ok: show ? q.ok : null,
-    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, rank: p.rank, streak: p.streak, a: G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
+    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, r: !!(show && G.ready[p.id]), rank: p.rank, streak: p.streak, a: G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
   };
   room.send('state', state);
   if (local) local.onState(state);
@@ -149,7 +156,7 @@ function onClick(e) {
 }
 function ctl(a) {
   if (a === 'next') advance();
-  if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 3000; draw(); soon(); }
+  if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 5000; draw(); soon(); }
   if (a === 'count') { G.count = { 10: 20, 20: 30, 30: 10 }[G.count]; draw(); soon(); }
   if (a === 'secs') { G.secs = { 10: 15, 15: 20, 20: 30, 30: 10 }[G.secs]; draw(); soon(); }
   if (a === 'sound') { sound = !sound; setSound(sound); draw(); }
@@ -188,7 +195,7 @@ const views = {
       <div class="right o${q.ok}"><b>${LETTERS[q.ok]}</b><span>${esc(q.opts[q.ok])}</span><small>${plural(good, 'bonne réponse', 'bonnes réponses')} sur ${ps.length}</small></div>
       ${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}
       <div class="rank ${ps.length > 8 ? 'two' : ''}">${ps.map((p) => `<div class="rk" style="--c:${p.color}"><span>${p.rank}</span>${creature(p.seed, p.color)}<div class="ln"><i style="width:${Math.max(2, (p.score / max) * 100)}%"></i><b>${esc(p.name)}</b></div><span class="sc">${pts(p.score)}</span><span class="gn ${p.gain ? 'plus' : ''}">${p.gain ? '+' + pts(p.gain) : 0}</span></div>`).join('')}</div>
-      <footer><button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button><span>${G.paused ? 'En pause' : 'La suite dans <span data-left></span> s'}</span><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
+      <footer><button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button><div class="nx"><p><span>${G.paused ? 'En pause' : `${G.n + 1 < G.qs.length ? 'Question suivante' : 'Podium'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p><div class="nb"><i></i></div></div><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
   },
   podium() {
     const ps = ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
