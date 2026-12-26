@@ -30,11 +30,12 @@ export function pickQuestions(all, count, seen, shuffle) {
   return out;
 }
 
-// Manches surprises : 5e, 15e... Qui de nous, 10e, 20e... bluff, et le lecteur en 3e, 8e, 13e...
+// Manches surprises : 5e, 15e... Qui de nous, 7e, 17e... duel, 10e, 20e... bluff, et le lecteur en 3e, 8e, 13e...
 export function plannedKind(n, fun, active) {
   if (!fun || active < 3) return 'quiz';
   const i = n + 1;
   if (i % 10 === 5) return 'who';
+  if (i % 10 === 7) return 'duel';
   if (i % 10 === 0) return 'bluff';
   return i % 5 === 3 ? 'reader' : 'quiz';
 }
@@ -76,3 +77,32 @@ export function readerScore(gains) {
   const g = gains.filter((x) => x > 0);
   return g.length ? Math.round(g.reduce((a, b) => a + b, 0) / g.length / 5) * 5 : 0;
 }
+
+// Duel : si je marque plus que mon duelliste, je prends les points qu'il a gagnés pendant la rafale.
+// S'il a tout raté, je lui prends jusqu'à 300 points de son total. Plusieurs vainqueurs se partagent le butin.
+export const DUEL_MIN = 300;
+export function duelScores(picks, gains, totals) {
+  const out = {}, o = (id) => (out[id] = out[id] || { won: 0, lost: 0 });
+  for (const t of new Set(Object.values(picks))) {
+    const win = Object.keys(picks).filter((id) => picks[id] === t && (gains[id] || 0) > (gains[t] || 0));
+    const pot = gains[t] > 0 ? gains[t] : Math.min(DUEL_MIN, totals[t] || 0);
+    if (!win.length || !pot) continue;
+    const each = Math.floor(pot / win.length);
+    for (const id of win) o(id).won += each;
+    o(t).lost += each * win.length;
+  }
+  return out;
+}
+// Score d'équipe : les points s'additionnent. Une équipe plus petite est compensée (x1,5 à 2 contre 3)
+export function teamTotals(players, nb) {
+  const l = Array.from({ length: nb }, (_, i) => { const m = players.filter((p) => p.team === i); return { i, n: m.length, sum: m.reduce((a, p) => a + p.score, 0) }; }).filter((t) => t.n);
+  const max = Math.max(1, ...l.map((t) => t.n));
+  for (const t of l) { t.mult = max / t.n; t.score = Math.round(t.sum * t.mult); }
+  l.sort((a, b) => b.score - a.score || a.i - b.i);
+  l.forEach((t, k) => { t.rank = k && t.score === l[k - 1].score ? l[k - 1].rank : k + 1; });
+  return l;
+}
+
+// La rafale du duel : 4 questions de 8 secondes, 250 points maxi chacune, donc 1 000 en tout comme une question normale
+export const RUSH_N = 4, RUSH_MS = 8000;
+export function rushScore(ok, ms) { return ok ? 100 + Math.round((150 * (1 - Math.min(Math.max(ms, 0), RUSH_MS) / RUSH_MS)) / 5) * 5 : 0; }

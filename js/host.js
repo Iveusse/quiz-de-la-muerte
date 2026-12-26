@@ -2,12 +2,12 @@ import { qrSvg } from './invite.js';
 import { QUESTIONS } from './questions.js';
 import { BLUFFS, WHO } from './extras.js';
 import { openRoom } from './net.js';
-import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, STEAL_PTS, MAX_PLAYERS } from './rules.js';
-import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake } from './common.js';
+import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
+import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, flipTheme, themeLabel } from './common.js';
 import { sfx, unlock, setSound } from './sound.js';
 
 const SAVE = 'qm-game', REVEAL_MS = 15000, TALK_MS = 30000, GRACE_MS = 900, ALIVE_MS = 13000;
-const LEN = { read: 25000, bluff: 60000, bluffVote: 35000, who: 25000 }, STREAK_FOR_HIT = 3;
+const LEN = { read: 25000, bluff: 60000, bluffVote: 35000, who: 25000, pick: 20000 }, STREAK_FOR_HIT = 3;
 let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now();
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.phase !== 'podium' && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
@@ -18,9 +18,9 @@ export function startHost(root, resume, table = null) {
   app = root; local = table; unlock(); stayAwake();
   if (!local) document.body.className = 'host';
   const old = resume && savedGame();
-  G = old || { code: String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, fun: true, players: {}, order: 0, qs: [], n: -1, answers: {} };
+  G = old || { code: String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, fun: true, teams: 0, players: {}, order: 0, qs: [], n: -1, answers: {} };
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
-  if (old && TIMED.includes(G.phase)) { G.startedAt = Date.now(); if (G.phase === 'question' || G.phase === 'vote') G.answers = {}; }
+  if (old && TIMED.includes(G.phase)) { G.startedAt = Date.now(); if (['question', 'vote', 'rush'].includes(G.phase)) G.answers = {}; }
   G.ready = G.ready || {};
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + waitMs();
   if (old && G.phase === 'ready') G.nextAt = Date.now() + 3000;
@@ -36,14 +36,18 @@ export function startHost(root, resume, table = null) {
 const list = () => Object.values(G.players);
 const alive = () => list().filter((p) => Date.now() - p.seen < ALIVE_MS);
 const chef = () => (G.owner ? G.players[G.owner] : null) || alive().sort((a, b) => a.joined - b.joined)[0];
-const TIMED = ['read', 'bluff', 'question', 'vote'];
+const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'];
 const dur = () => G.len || G.secs * 1000;
-const waitMs = () => (cur()?.res ? TALK_MS : REVEAL_MS); // plus long après un vote, pour laisser parler
+const waitMs = () => (cur()?.res || cur()?.rush ? TALK_MS : REVEAL_MS); // plus long après un vote, pour laisser parler
 const cur = () => G.qs[G.n];
+const foes = (p) => alive().filter((x) => x.id !== p.id && !(G.teams && x.team === p.team));
+const smallest = () => { const n = Array(G.teams).fill(0); for (const p of list()) if (p.team < G.teams) n[p.team]++; return n.indexOf(Math.min(...n)); };
+function dealTeams() { for (const p of list()) p.team = -1; if (G.teams) for (const p of shuffle(list())) p.team = smallest(); }
+const tms = () => (G.teams ? teamTotals(list(), G.teams) : []);
 const nameOf = (id) => G.players[id]?.name || '?';
 // Qui doit agir dans la phase en cours, et l'a-t-il fait ?
 const actors = () => (G.phase === 'read' ? alive().filter((p) => p.id === cur().reader) : G.phase === 'question' && cur().kind === 'reader' ? alive().filter((p) => p.id !== cur().reader) : alive());
-const acted = (p) => (G.phase === 'bluff' ? !!cur().lies[p.id] : !!G.answers[p.id]);
+const acted = (p) => (G.phase === 'rush' ? G.answers[p.id]?.a.length === RUSH_N : G.phase === 'bluff' ? !!cur().lies[p.id] : !!G.answers[p.id]);
 
 function onMsg(m) {
   if (!m || typeof m.id !== 'string' || m.id.length > 40) return;
@@ -52,7 +56,8 @@ function onMsg(m) {
     if (!p) {
       if (list().length >= MAX_PLAYERS) return;
       const taken = new Set(list().map((x) => x.color));
-      p = G.players[m.id] = { id: m.id, name: '', seed: 1, color: COLORS.find((c) => !taken.has(c)) || COLORS[0], ...blank(), joined: ++G.order, seen: 0 };
+      p = G.players[m.id] = { id: m.id, name: '', seed: 1, color: COLORS.find((c) => !taken.has(c)) || COLORS[0], ...blank(), joined: ++G.order, seen: 0, team: -1 };
+      if (G.teams) p.team = smallest();
       sfx.join();
     }
     const fresh = Date.now() - p.seen > ALIVE_MS;
@@ -68,6 +73,11 @@ function onMsg(m) {
     p.seen = Date.now();
     G.answers[m.id] = { i: m.i, ms: Math.min(Math.max(Number(m.ms) || 0, 0), dur()) };
     sfx.answer(); draw(); soon();
+  } else if (m.t === 'duel' && p && G.phase === 'pick' && m.n === G.n && !G.answers[m.id] && foes(p).some((x) => x.id === m.to)) {
+    p.seen = Date.now(); G.answers[m.id] = { to: m.to }; sfx.answer(); draw(); soon();
+  } else if (m.t === 'rush' && p && G.phase === 'rush' && m.n === G.n && Array.isArray(m.a) && m.a.length <= RUSH_N && m.a.length > (G.answers[m.id]?.a.length || 0)) {
+    p.seen = Date.now(); G.answers[m.id] = { a: m.a.map((x) => ({ i: Number(x?.i), ms: Number(x?.ms) || 0 })) }; draw(); soon();
+  } else if (m.t === 'team' && p && G.phase === 'lobby' && Number.isInteger(m.i) && m.i >= 0 && m.i < G.teams) { p.team = m.i; p.seen = Date.now(); draw(); soon();
   } else if (m.t === 'read' && p && G.phase === 'read' && m.n === G.n && cur().reader === m.id) { begin('question', G.secs * 1000); sfx.question();
   } else if (m.t === 'lie' && p && G.phase === 'bluff' && m.n === G.n && !cur().lies[m.id]) {
     p.seen = Date.now();
@@ -75,7 +85,7 @@ function onMsg(m) {
     t = t[0].toUpperCase() + t.slice(1);
     if (tooClose(t, cur().truths[0])) cur().bad[m.id] = (cur().bad[m.id] || 0) + 1; else { cur().lies[m.id] = t; delete cur().bad[m.id]; sfx.answer(); }
     draw(); soon();
-  } else if (m.t === 'hit' && p && G.phase === 'reveal' && m.n === G.n && p.tok > 0 && m.to !== m.id && G.players[m.to]) {
+  } else if (m.t === 'hit' && p && G.phase === 'reveal' && m.n === G.n && p.tok > 0 && m.to !== m.id && G.players[m.to] && !(G.teams && G.players[m.to].team === p.team)) {
     const to = G.players[m.to];
     if (m.k === 'steal' && !to.robbed && to.score > 0) {
       const v = Math.min(STEAL_PTS, to.score); to.score -= v; p.score += v; to.robbed = true; G.ev.push(`${p.name} vole ${v} points à ${to.name}`);
@@ -92,12 +102,14 @@ function advance() {
   else if (G.phase === 'reveal') next();
   else if (G.phase === 'podium') lobby();
 }
-const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0 });
+const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0, won: 0, lost: 0, duels: 0 });
+const toQuiz = ([theme, level, text, a, note]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; };
 function start() {
   if (!alive().length) return;
   G.qs = pickQuestions(QUESTIONS, G.count, store.get('qm-seen', []), shuffle)
-    .map(([theme, level, text, a, note]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; });
+    .map(toQuiz);
   for (const p of list()) Object.assign(p, blank());
+  if (G.teams && new Set(list().map((p) => p.team)).size < Math.min(G.teams, list().length)) dealTeams(); // pas d'équipe vide
   G.ev = [];
   G.n = -1; G.phase = 'ready'; G.nextAt = Date.now() + 3000; G.paused = false;
   sfx.start(); commit();
@@ -106,7 +118,7 @@ function next() {
   G.paused = false;
   if (G.n + 1 >= G.qs.length) { G.phase = 'podium'; sfx.win(); return commit(); }
   G.n++; G.answers = {}; G.ev = [];
-  for (const p of list()) p.robbed = false;
+  for (const p of list()) Object.assign(p, { robbed: false, won: 0, lost: 0 });
   const kind = plannedKind(G.n, G.fun, alive().length), q = cur();
   if (kind === 'who') {
     G.qs[G.n] = { kind, theme: 'Qui de nous ?', text: unseen('qm-who', WHO, (w) => w), opts: alive().sort((a, b) => a.joined - b.joined).map((p) => ({ id: p.id, label: p.name, seed: p.seed, color: p.color })) };
@@ -115,6 +127,13 @@ function next() {
     const [text, truths, note] = unseen('qm-bluff', BLUFFS, (b) => b[0]);
     G.qs[G.n] = { kind, theme: 'Le bluff', text, truths, note, lies: {}, bad: {}, opts: [] };
     begin('bluff', LEN.bluff);
+  } else if (kind === 'duel' && alive().every((p) => foes(p).length)) {
+    // Des questions courtes, faciles ou moyennes, jamais vues si possible
+    const old = new Set(store.get('qm-seen', [])), later = new Set(G.qs.map((x) => x.text));
+    const pool = shuffle(QUESTIONS.filter((x) => x[1] < 3 && x[2].length <= 72 && !later.has(x[2])));
+    const rush = [...pool.filter((x) => !old.has(x[2])), ...pool.filter((x) => old.has(x[2]))].slice(0, RUSH_N).map(toQuiz);
+    rush.forEach((x) => remember('qm-seen', x.text, QUESTIONS.length));
+    G.qs[G.n] = { kind, theme: 'Le duel', text: 'Le duel', opts: [], rush }; begin('pick', LEN.pick);
   } else {
     remember('qm-seen', q.text, QUESTIONS.length);
     if (kind === 'reader') {
@@ -132,6 +151,11 @@ function unseen(key, all, text) {
 }
 function endPhase() {
   const q = cur();
+  if (G.phase === 'pick') {
+    // Pas choisi à temps : le hasard s'en charge
+    q.duel = {}; for (const p of alive()) { const f = foes(p); if (G.answers[p.id]) q.duel[p.id] = G.answers[p.id].to; else if (f.length) q.duel[p.id] = shuffle(f)[0].id; }
+    begin('rush', RUSH_N * RUSH_MS + 2500); return sfx.start();
+  }
   if (G.phase === 'read') return begin('question', G.secs * 1000);
   if (G.phase === 'bluff') { q.opts = bluffOptions(q.lies, q.truths, shuffle); return begin('vote', LEN.bluffVote); }
   reveal();
@@ -144,6 +168,13 @@ function reveal() {
     if (who) q.res.sort((a, b) => b.v.length - a.v.length);
     else { q.res.sort((a, b) => b.ok - a.ok || b.v.length - a.v.length); for (const o of q.opts) for (const id of o.by) if (G.players[id]) G.players[id].trapped += Object.values(votes).filter((i) => q.opts[i] === o).length; }
     for (const p of list()) { p.gain = gain[p.id] || 0; p.score += p.gain; }
+  } else if (q.kind === 'duel') {
+    const before = Object.fromEntries(list().map((p) => [p.id, p.score]));
+    for (const p of list()) { const a = G.answers[p.id]?.a || []; p.gain = a.reduce((s, x, k) => s + rushScore(x.i === q.rush[k].ok, x.ms), 0); p.score += p.gain; }
+    const d = duelScores(q.duel, Object.fromEntries(list().map((p) => [p.id, p.gain])), before);
+    for (const p of list()) if (d[p.id]) { p.won = d[p.id].won; p.lost = d[p.id].lost; p.score += p.won - p.lost; if (p.won) p.duels++; }
+    G.ev = Object.keys(d).filter((id) => d[id].won).sort((a, b) => d[b].won - d[a].won).map((id) => `${nameOf(id)} prend ${pts(d[id].won)} à ${nameOf(q.duel[id])}`);
+    if (!G.ev.length) G.ev = ['Aucun duel gagné'];
   } else {
     const gains = [];
     for (const p of list()) {
@@ -197,6 +228,8 @@ function awards() {
   const liar = list().sort((a, b) => b.trapped - a.trapped)[0], bad = list().sort((a, b) => b.hits - a.hits)[0];
   if (run && run.best > 1) out.push(['Meilleure série', run.name, run.best + " d'affilée"]);
   if (liar && liar.trapped) out.push(['Roi du bluff', liar.name, plural(liar.trapped, 'victime')]);
+  const duo = list().sort((a, b) => b.duels - a.duels)[0]; if (duo && duo.duels) out.push(['Terreur des duels', duo.name, plural(duo.duels, 'victoire')]);
+  if (G.teams) { const b = ranking(list())[0]; out.unshift(['Meilleur joueur', b.name, pts(b.score) + ' points']); }
   if (bad && bad.hits) out.push(['Le plus fourbe', bad.name, plural(bad.hits, 'coup bas', 'coups bas')]);
   return out;
 }
@@ -205,14 +238,14 @@ function push() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
   const state = {
     mode: G.mode, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [],
-    phase: G.phase, count: G.count, fun: G.fun, len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
+    phase: G.phase, count: G.count, fun: G.fun, teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (timed || show) ? {
-      kind: q.kind, text: q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, res: show ? q.res || null : null,
-      opts: G.phase === 'read' || G.phase === 'bluff' ? [] : q.kind === 'who' ? q.opts : q.kind === 'bluff' ? q.opts.map((o) => ({ label: o.label, by: o.by })) : q.opts,
+      kind: q.kind, text: G.phase === 'pick' ? '' : q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, duel: q.duel || null, rush: q.rush && G.phase !== 'pick' ? q.rush.map((x) => ({ text: x.text, opts: x.opts, ok: x.ok })) : null, res: show ? q.res || null : null,
+      opts: ['read', 'bluff', 'pick'].includes(G.phase) ? [] : q.kind === 'who' ? q.opts : q.kind === 'bluff' ? q.opts.map((o) => ({ label: o.label, by: o.by })) : q.opts,
     } : null,
     ok: show ? q.ok : null,
-    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, r: !!(show && G.ready[p.id]), rank: p.rank, streak: p.streak, tok: p.tok, fog: p.fog, robbed: p.robbed, bad: q?.bad?.[p.id] || 0, a: G.phase === 'bluff' ? (q.lies[p.id] ? true : null) : G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
+    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, team: p.team, won: p.won, lost: p.lost, gain: p.gain, r: !!(show && G.ready[p.id]), rank: p.rank, streak: p.streak, tok: p.tok, fog: p.fog, robbed: p.robbed, bad: q?.bad?.[p.id] || 0, ra: show && q.rush ? (G.answers[p.id]?.a || []).map((x) => x.i) : null, a: G.phase === 'rush' ? (acted(p) ? true : null) : q?.rush && show ? null : G.phase === 'pick' ? (G.answers[p.id] ? true : null) : G.phase === 'bluff' ? (q.lies[p.id] ? true : null) : G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
   };
   room.send('state', state);
   if (local) local.onState(state);
@@ -231,12 +264,18 @@ function ctl(a) {
   if (a === 'count') { G.count = { 10: 20, 20: 30, 30: 10 }[G.count]; draw(); soon(); }
   if (a === 'secs') { G.secs = { 10: 15, 15: 20, 20: 30, 30: 10 }[G.secs]; draw(); soon(); }
   if (a === 'fun') { G.fun = !G.fun; draw(); soon(); }
+  if (a === 'teams') { G.teams = { 0: 2, 2: 3, 3: 4, 4: 0 }[G.teams]; dealTeams(); draw(); soon(); }
+  if (a === 'theme') { flipTheme(); draw(); }
   if (a === 'sound') { sound = !sound; setSound(sound); draw(); }
   return sound;
 }
 
+const net = (p) => p.gain + p.won - p.lost;
 const plural = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
-const chip = (p, extra = '') => `<div class="pl ${Date.now() - p.seen < ALIVE_MS ? '' : 'off'}" style="--c:${p.color}">${creature(p.seed, p.color)}<div><b>${esc(p.name)}</b>${extra}</div></div>`;
+const chip = (p, extra = '') => `<div class="pl ${Date.now() - p.seen < ALIVE_MS ? '' : 'off'}" style="--c:${p.color}">${creature(p.seed, p.color)}<div><b>${dot(p)}${esc(p.name)}</b>${extra}</div></div>`;
+const dot = (p) => (G.teams && TEAMS[p.team] ? `<i class="dot" style="background:${TEAMS[p.team].color}"></i>` : '');
+const teamBar = () => (G.teams ? `<div class="tbar">${tms().map((t) => `<div style="--c:${TEAMS[t.i].color}"><span>${t.rank}</span><b>${TEAMS[t.i].name}</b>${t.mult > 1 ? `<small>x${t.mult.toFixed(1).replace('.', ',').replace(',0', '')}</small>` : ''}<strong>${pts(t.score)}</strong></div>`).join('')}</div>` : '');
+const evLine = () => (G.ev.length ? `<p class="ev">${(cur().duel ? G.ev.slice(0, 4) : G.ev.slice(-3)).map(esc).join('. ')}${cur().duel && G.ev.length > 4 ? '...' : ''}</p>` : '');
 
 function draw() {
   if (local) return;
@@ -252,7 +291,7 @@ const special = () => {
   const q = cur(), res = q.res.length > 10 ? q.res.filter((r) => r.ok || r.v.length) : q.res, n = res.length;
   return `<header><span class="cy">${esc(q.theme)}</span><span class="nw">${G.n + 1} sur ${G.qs.length}</span></header><h1 class="qs">${esc(q.text)}</h1>
     <div class="res ${n > 5 ? 'two' : ''} ${n > 10 ? 'many' : ''}">${res.map((r) => `<div class="${r.top ? 'top' : ''}">${r.color ? creature(r.seed, r.color) : ''}<p><b>${esc(r.label)}</b>${q.kind === 'bluff' ? `<small>${r.ok ? 'La vérité' : r.by.length ? 'Bluff de ' + r.by.map(esc).join(' et ') : 'Bluff du jeu'}</small>` : ''}</p><span>${r.v.length ? `${r.v.map(esc).join(', ')}` : 'Personne'}</span><strong>${r.v.length}</strong></div>`).join('')}</div>
-    ${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}${G.ev.length ? `<p class="ev">${G.ev.slice(-3).map(esc).join('. ')}</p>` : ''}${nextBar()}`;
+    ${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}${evLine()}${n <= 6 ? teamBar() : ''}${nextBar()}`;
 };
 const views = {
   lobby() {
@@ -260,10 +299,19 @@ const views = {
     return `<div class="lob"><div class="qr">${qrSvg(G.code)}<p>ou le code <b>${G.code}</b></p></div>
       <div class="lobr"><h1>${skull()}<span>Quiz de la muerte</span></h1><p class="big">Scanne le QR code pour jouer</p>
       <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
-      <div class="pls">${ps.map((p) => chip(p)).join('')}</div></div></div>
-      <footer><button data-do="count">${G.count} questions</button><button data-do="secs">${G.secs} secondes</button><button data-do="fun">Surprises : ${G.fun ? 'oui' : 'non'}</button><button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
+      <div class="pls">${(G.teams ? ps.sort((a, b) => a.team - b.team) : ps).map((p) => chip(p, G.teams ? `<small>${TEAMS[p.team].name}</small>` : '')).join('')}</div></div></div>
+      <footer><button data-do="count">${G.count} questions</button><button data-do="secs">${G.secs} s</button><button data-do="teams">${G.teams ? G.teams + ' équipes' : 'Sans équipe'}</button><button data-do="fun">Surprises : ${G.fun ? 'oui' : 'non'}</button><button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="theme">${themeLabel()}</button><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
   },
   ready: () => `<div class="mid">${skull()}<h1>Préparez-vous</h1><div class="huge" data-left>3</div></div>`,
+  pick() {
+    const q = cur();
+    return `${head(q)}${timer()}<h1 class="qt">Le duel</h1><p class="big cen">Choisissez votre duelliste sur le téléphone.<br>Ensuite, 4 questions à toute vitesse. Le meilleur prend les points de l'autre.</p>${doers('A choisi')}`;
+  },
+  rush() {
+    const q = cur(), ps = alive();
+    return `${head(q)}${timer()}<h1 class="qt">4 questions, chacun à son rythme !</h1>
+      <div class="rc ${ps.length > 8 ? 'two' : ''}">${ps.map((p) => { const k = G.answers[p.id]?.a.length || 0; return `<div>${creature(p.seed, p.color)}<b>${dot(p)}${esc(p.name)}</b><span>contre ${esc(nameOf(q.duel[p.id]))}</span><em>${Array.from({ length: RUSH_N }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</em></div>`; }).join('')}</div>`;
+  },
   read() {
     const q = cur(), r = G.players[q.reader];
     return `${head(q)}<div class="mid">${creature(r.seed, r.color)}<h1>Écoutez ${esc(r.name)}</h1><p class="big">La question n'est que sur son téléphone. Le chrono part quand c'est lu.</p></div>${timer()}`;
@@ -287,18 +335,19 @@ const views = {
   reveal() {
     if (cur().res) return special();
     const q = G.qs[G.n], ps = ranking(list()), good = ps.filter((p) => G.answers[p.id]?.i === q.ok).length, max = Math.max(1, ps[0]?.score || 1);
+    const answers = q.rush ? `<div class="ra ${ps.length > 8 ? 'two' : ''}">${q.rush.map((x, k) => `<div><p>${esc(x.text)}</p><b>${esc(x.opts[x.ok])}</b><small>${ps.filter((p) => G.answers[p.id]?.a[k]?.i === x.ok).length} sur ${ps.length}</small></div>`).join('')}</div>` : '';
     return `<header><span class="cy">${esc(q.text)}</span><span class="nw">${G.n + 1} sur ${G.qs.length}</span></header>
-      <div class="right o${q.ok}"><b>${LETTERS[q.ok]}</b><span>${esc(q.opts[q.ok])}</span><small>${plural(good, 'bonne réponse', 'bonnes réponses')} sur ${ps.length - (q.reader ? 1 : 0)}</small></div>
+      ${answers || `<div class="right o${q.ok}"><b>${LETTERS[q.ok]}</b><span>${esc(q.opts[q.ok])}</span><small>${plural(good, 'bonne réponse', 'bonnes réponses')} sur ${ps.length - (q.reader ? 1 : 0)}</small></div>`}
       ${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}
-      ${G.ev.length ? `<p class="ev">${G.ev.slice(-3).map(esc).join('. ')}</p>` : ''}
-      <div class="rank ${ps.length > 8 ? 'two' : ''}">${ps.map((p) => `<div class="rk" style="--c:${p.color}"><span>${p.rank}</span>${creature(p.seed, p.color)}<div class="ln"><i style="width:${Math.max(2, (p.score / max) * 100)}%"></i><b>${esc(p.name)}</b></div><span class="sc">${pts(p.score)}</span><span class="gn ${p.gain ? 'plus' : ''}">${p.gain ? '+' + pts(p.gain) : 0}</span></div>`).join('')}</div>
+      ${evLine()}${teamBar()}
+      <div class="rank ${ps.length > 8 ? 'two' : ''}">${ps.map((p) => `<div class="rk" style="--c:${p.color}"><span>${p.rank}</span>${creature(p.seed, p.color)}<div class="ln"><i style="width:${Math.max(2, (p.score / max) * 100)}%"></i><b>${dot(p)}${esc(p.name)}</b></div><span class="sc">${pts(p.score)}</span><span class="gn ${net(p) > 0 ? 'plus' : ''}">${signed(net(p))}</span></div>`).join('')}</div>
       ${nextBar()}`;
   },
   podium() {
-    const ps = ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
+    const ps = G.teams ? tms().map((t) => ({ ...t, team: t.i, name: 'Les ' + TEAMS[t.i].name, color: TEAMS[t.i].color, seed: t.i * 11 + 3 })) : ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
     const col = (p, i) => (p ? `<div class="st" style="--c:${p.color};--h:${h[Math.min(p.rank, 3) - 1]}rem">${creature(p.seed, p.color)}<b>${esc(p.name)}</b><small>${pts(p.score)}</small><div>${p.rank}</div></div>` : '<div class="st"></div>');
     return `<div class="pod"><div class="sts">${col(ps[1])}${col(ps[0])}${col(ps[2])}</div><div class="podr">
-      <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + ' gagne !'}</h1>
+      <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + (G.teams ? ' gagnent !' : ' gagne !')}</h1>
       <div class="rest">${ps.slice(3).map((p) => `<p><span>${p.rank}. ${esc(p.name)}</span><span>${pts(p.score)}</span></p>`).join('')}</div>
       <div class="aw">${awards().map(([t, n, v]) => `<p>${t} : <b>${esc(n)}</b>, ${v}</p>`).join('')}</div>
       <button class="go" data-do="next">On rejoue</button></div></div>`;
