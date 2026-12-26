@@ -1,0 +1,1 @@
+{ "name": "quiz-de-la-muerte", "private": true, "type": "module", "scripts": { "test": "node --test" } }
