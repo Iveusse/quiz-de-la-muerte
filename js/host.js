@@ -1,4 +1,4 @@
-import qrcode from '../vendor/qrcode.js';
+import { qrSvg } from './invite.js';
 import { QUESTIONS } from './questions.js';
 import { openRoom } from './net.js';
 import { score, ranking, pickQuestions, MAX_PLAYERS } from './rules.js';
@@ -6,21 +6,25 @@ import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, sta
 import { sfx, unlock, setSound } from './sound.js';
 
 const SAVE = 'qm-game', REVEAL_MS = 9000, GRACE_MS = 900, ALIVE_MS = 13000;
-let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0;
+let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now();
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.phase !== 'podium' && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
 
-export function startHost(root, resume) {
-  app = root; unlock(); stayAwake();
-  document.body.className = 'host';
+// Avec `table`, pas d'écran de télé : ce moteur tourne sur le téléphone du joueur qui a lancé la partie.
+// table = { id, onState, onStatus }, et la fonction renvoie de quoi lui parler en direct.
+export function startHost(root, resume, table = null) {
+  app = root; local = table; unlock(); stayAwake();
+  if (!local) document.body.className = 'host';
   const old = resume && savedGame();
   G = old || { code: String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, players: {}, order: 0, qs: [], n: -1, answers: {} };
+  G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
   if (old && G.phase === 'question') { G.startedAt = Date.now(); G.answers = {}; }
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + REVEAL_MS;
   if (old && G.phase === 'ready') G.nextAt = Date.now() + 3000;
-  room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); } });
+  room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); } });
   setInterval(tick, 100);
   setInterval(push, 2000);
+  if (local) return { code: G.code, send: onMsg, ctl, push };
   app.addEventListener('click', onClick);
   addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); advance(); } });
   draw();
@@ -28,7 +32,7 @@ export function startHost(root, resume) {
 
 const list = () => Object.values(G.players);
 const alive = () => list().filter((p) => Date.now() - p.seen < ALIVE_MS);
-const chef = () => alive().sort((a, b) => a.joined - b.joined)[0];
+const chef = () => (G.owner ? G.players[G.owner] : null) || alive().sort((a, b) => a.joined - b.joined)[0];
 const dur = () => G.secs * 1000;
 
 function onMsg(m) {
@@ -91,9 +95,11 @@ function lobby() { G.phase = 'lobby'; G.n = -1; G.qs = []; G.answers = {}; commi
 function commit() { G.savedAt = Date.now(); store.set(SAVE, G); draw(); push(); }
 
 function tick() {
-  const now = Date.now();
+  const now = Date.now(), gap = now - lastTick; lastTick = now;
+  // Page mise en veille (partage du lien, appel...) : on ne compte pas ce temps comme une absence des joueurs
+  if (gap > 3000) for (const p of list()) if (p.seen) p.seen += gap;
   if (G.phase === 'lobby') {
-    const gone = list().filter((p) => now - p.seen > 30000);
+    const gone = list().filter((p) => p.id !== G.owner && now - p.seen > 30000);
     if (gone.length) { gone.forEach((p) => delete G.players[p.id]); draw(); soon(); }
   } else if (G.phase === 'ready') { if (now >= G.nextAt) next(); else live(Math.ceil((G.nextAt - now) / 1000)); }
   else if (G.phase === 'question') {
@@ -108,47 +114,60 @@ function tick() {
   }
 }
 function live(s) {
+  if (local) return;
   const n = app.querySelector('[data-left]'); if (n && n.textContent !== String(s)) n.textContent = s;
   app.querySelectorAll('.bar i').forEach((b, i, all) => b.classList.toggle('on', i < Math.ceil((s / G.secs) * all.length)));
 }
 
+function awards() {
+  const fast = list().filter((p) => p.good >= 3).sort((a, b) => a.time / a.good - b.time / b.good)[0], run = list().sort((a, b) => b.best - a.best)[0], out = [];
+  if (fast) out.push(['Plus rapide', fast.name, (fast.time / fast.good / 1000).toFixed(1).replace('.', ',') + ' s en moyenne']);
+  if (run && run.best > 1) out.push(['Meilleure série', run.name, run.best + " d'affilée"]);
+  return out;
+}
 const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); };
 function push() {
   const q = G.qs[G.n], c = chef(), show = G.phase === 'reveal';
-  room.send('state', {
-    phase: G.phase, n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
-    left: G.phase === 'question' ? Math.max(0, dur() - (Date.now() - G.startedAt)) : 0,
+  const state = {
+    mode: G.mode, paused: !!G.paused, note: show ? q.note : '', aw: G.phase === 'podium' ? awards() : [],
+    phase: G.phase, count: G.count, n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
+    left: G.phase === 'question' ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (G.phase === 'question' || show) ? { text: q.text, opts: q.opts, theme: q.theme, level: q.level } : null,
     ok: show ? q.ok : null,
     players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, rank: p.rank, streak: p.streak, a: G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
-  });
+  };
+  room.send('state', state);
+  if (local) local.onState(state);
 }
 
 function onClick(e) {
   const b = e.target.closest('[data-do]'); if (!b) return;
   unlock();
   const a = b.dataset.do;
-  if (a === 'next') { if (G.phase === 'lobby') document.documentElement.requestFullscreen?.().catch(() => {}); advance(); }
-  if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 3000; draw(); }
+  if (a === 'next' && G.phase === 'lobby') document.documentElement.requestFullscreen?.().catch(() => {});
+  ctl(a);
+}
+function ctl(a) {
+  if (a === 'next') advance();
+  if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 3000; draw(); soon(); }
   if (a === 'count') { G.count = { 10: 20, 20: 30, 30: 10 }[G.count]; draw(); soon(); }
   if (a === 'secs') { G.secs = { 10: 15, 15: 20, 20: 30, 30: 10 }[G.secs]; draw(); soon(); }
   if (a === 'sound') { sound = !sound; setSound(sound); draw(); }
+  return sound;
 }
 
 const plural = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
 const chip = (p, extra = '') => `<div class="pl ${Date.now() - p.seen < ALIVE_MS ? '' : 'off'}" style="--c:${p.color}">${creature(p.seed, p.color)}<div><b>${esc(p.name)}</b>${extra}</div></div>`;
 
 function draw() {
+  if (local) return;
   app.innerHTML = `<main class="tv ${G.phase}">${views[G.phase]()}</main>${online ? '' : '<div class="net">Connexion en cours...</div>'}`;
   if (G.phase === 'question') { const s = Math.max(0, Math.ceil((dur() - (Date.now() - G.startedAt)) / 1000)); live(s); }
 }
 const views = {
   lobby() {
-    const url = location.origin + location.pathname + '?p=' + G.code, qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-    const n = qr.getModuleCount(); let d = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
     const ps = list();
-    return `<div class="lob"><div class="qr"><svg role="img" aria-label="QR code pour rejoindre" viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="${d}" fill="#0d1020"/></svg><p>ou le code <b>${G.code}</b></p></div>
+    return `<div class="lob"><div class="qr">${qrSvg(G.code)}<p>ou le code <b>${G.code}</b></p></div>
       <div class="lobr"><h1>${skull()}<span>Quiz de la muerte</span></h1><p class="big">Scanne le QR code pour jouer</p>
       <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
       <div class="pls">${ps.map((p) => chip(p)).join('')}</div></div></div>
@@ -174,11 +193,10 @@ const views = {
   podium() {
     const ps = ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
     const col = (p, i) => (p ? `<div class="st" style="--c:${p.color};--h:${h[Math.min(p.rank, 3) - 1]}rem">${creature(p.seed, p.color)}<b>${esc(p.name)}</b><small>${pts(p.score)}</small><div>${p.rank}</div></div>` : '<div class="st"></div>');
-    const fast = ps.filter((p) => p.good >= 3).sort((a, b) => a.time / a.good - b.time / b.good)[0], run = ps.slice().sort((a, b) => b.best - a.best)[0];
     return `<div class="pod"><div class="sts">${col(ps[1])}${col(ps[0])}${col(ps[2])}</div><div class="podr">
       <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + ' gagne !'}</h1>
       <div class="rest">${ps.slice(3).map((p) => `<p><span>${p.rank}. ${esc(p.name)}</span><span>${pts(p.score)}</span></p>`).join('')}</div>
-      <div class="aw">${fast ? `<p>Plus rapide : <b>${esc(fast.name)}</b>, ${(fast.time / fast.good / 1000).toFixed(1).replace('.', ',')} s en moyenne</p>` : ''}${run && run.best > 1 ? `<p>Meilleure série : <b>${esc(run.name)}</b>, ${run.best} d'affilée</p>` : ''}</div>
+      <div class="aw">${awards().map(([t, n, v]) => `<p>${t} : <b>${esc(n)}</b>, ${v}</p>`).join('')}</div>
       <button class="go" data-do="next">On rejoue</button></div></div>`;
   },
 };

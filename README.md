@@ -4,9 +4,16 @@ Quiz de culture générale à plusieurs. La télé pose les questions, chacun r�
 
 **Jouer** : https://iveusse.github.io/quiz-de-la-muerte/
 
-1. Ouvre la page sur l'écran relié à la télé, puis « Animer sur cet écran ».
+### Avec une télé
+
+1. Ouvre la page sur l'écran relié à la télé, puis « Avec une télé ».
 2. Les joueurs scannent le QR code (16 maximum).
 3. Le bouton Lancer est sur la télé et sur le téléphone du premier arrivé.
+
+### Sans télé, autour de la table
+
+1. Un joueur choisit « Sans télé », entre son nom, puis montre le QR code ou partage le lien.
+2. Il lance la partie et joue comme les autres. Son téléphone fait tourner la partie : il doit garder le jeu ouvert.
 
 ## Règles
 
@@ -16,7 +23,7 @@ Quiz de culture générale à plusieurs. La télé pose les questions, chacun r�
 
 ## Technique
 
-- Site statique sans étape de build. L'écran de la télé tient la partie, sauvegardée dans son navigateur.
+- Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères, aucune table), réglé dans `js/config.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], anecdote]`.
 - `npm test` vérifie les points, le tirage et le format des questions.

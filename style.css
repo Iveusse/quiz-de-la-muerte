@@ -78,3 +78,16 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .ph .mid { gap: 14px; } .giant .crea { width: 150px; height: 150px; } .ph .huge { font-size: 96px; line-height: 1; } .res.good .huge { color: #7dea7a; } .res.bad .huge { color: #ff6b6b; } .pos { margin-top: 16px; font-size: 26px; }
 .start { justify-content: center; } .start .skull { width: 110px; align-self: center; } .start h1 { text-align: center; font-size: 46px; margin-bottom: 14px; } .start > p { text-align: center; color: #c3caea; } .start form { margin-top: 20px; display: grid; gap: 10px; } .start form div { display: flex; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .pl.done .crea { animation: none; } }
+
+/* Mode sans télé */
+.cen { text-align: center; }
+.inv { display: grid; gap: 12px; text-align: center; } .qrp svg { display: block; width: min(64vw, 34dvh, 280px); margin: 0 auto; background: #fff; }
+.ppl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; } .ppl span { display: flex; align-items: center; gap: 10px; min-width: 0; } .ppl .crea { width: 32px; height: 32px; }
+.ppl b, .tb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set { display: flex; gap: 10px; } .set button { flex: 1 1 auto; padding: 8px 10px; font-size: 24px; min-height: 54px; }
+.tres { display: flex; justify-content: space-between; align-items: center; } .tres .n { font-size: 56px; line-height: 1; } .tres.good .n { color: #7dea7a; } .tres.bad .n { color: #ff6b6b; }
+.rt { display: flex; gap: 14px; background: var(--o); color: var(--bg); padding: 12px 16px; font-size: 32px; line-height: 1; }
+.tb > div { display: flex; align-items: center; gap: 10px; padding: 5px 8px; } .tb b { flex: 1; } .tb .crea { width: 28px; height: 28px; } .tb span:first-child { width: 26px; text-align: right; } .tb .meu { background: var(--dim); } .tb .g { width: 66px; text-align: right; }
+.ft { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 max(16px, env(safe-area-inset-bottom)); margin-bottom: calc(-1 * max(24px, env(safe-area-inset-bottom))); display: grid; gap: 10px; }
+.win { display: flex; align-items: center; gap: 18px; } .win .crea { width: 84px; height: 84px; }
+.start p { margin-bottom: 8px; }
