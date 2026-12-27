@@ -13,6 +13,6 @@ for (const [k, name, bg] of LOOKS) test('contrastes du thème ' + name, () => {
   if (k !== 'dark') assert.ok(m, 'bloc CSS manquant');
   assert.equal(t.bg, bg);
   for (const on of ['bg', 'panel', 'dim']) for (const c of ['fg', 'mut', 'hl', 'cy', 'no', 'good', 'dup']) assert.ok(ratio(t[c], t[on]) >= 4.5, `${c} sur ${on} : ${ratio(t[c], t[on]).toFixed(2)}`);
-  assert.ok(ratio(t.ink, t.ye) >= 4.5);
+  assert.ok(ratio(t.on.startsWith('var') ? t.ink : t.on, t.ye) >= 4.5);
   assert.ok(existsSync(new URL('../' + t.deco.slice(4, -1), import.meta.url)));
 });

@@ -4,7 +4,7 @@ import { BLUFFS, WHO } from './extras.js';
 import { YOUNG_QUESTIONS, YOUNG_BLUFFS, YOUNG_WHO } from './jeunes.js';
 import { openRoom } from './net.js';
 import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
-import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, cycleLook, themeLabel, levelLabel } from './common.js';
+import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, skull, stayAwake, TEAMS, signed, cycleLook, themeLabel, levelLabel, freeLabel, FREE_PTS } from './common.js';
 import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from './life.js';
 import { countGame } from './stats.js';
 import { newTally, addGame, totals, totalScreen } from './tally.js';
@@ -26,7 +26,7 @@ export function startHost(root, resume, table = null, from = null) {
   const old = resume && savedGame();
   G = old || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', count: 20, secs: 20, fun: true, teams: 0, players: {}, order: 0, qs: [], n: -1, answers: {} };
   if (from) for (const c of from.crew) { G.players[c.id] = { ...c, ...blank(), team: -1 }; G.order = Math.max(G.order, c.joined); }
-  if (!old) G.young = store.get('qm-young', false);
+  if (!old) { G.young = store.get('qm-young', false); G.free = store.get('qm-free', false); }
   G.aloud = store.get('qm-aloud', true); // retenu d'une partie à l'autre
   G.tally = from?.tally || G.tally || newTally();
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
@@ -54,6 +54,8 @@ function swap(game) {
   nav.swap(game, { role: local ? 'table' : 'host', code: G.code, crew: crewOf(alive()), tally: G.tally });
 }
 const chef = () => (G.owner ? G.players[G.owner] : null) || alive().sort((a, b) => a.joined - b.joined)[0];
+// Sans chrono, réservé au mode jeunes : une étape finit quand tout le monde a répondu, ou quand le chef passe à la suite
+const free = () => !!(G.young && G.free);
 const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'];
 const dur = () => G.len || G.secs * 1000;
 const waitMs = () => (cur()?.res || cur()?.rush ? TALK_MS : REVEAL_MS); // plus long après un vote, pour laisser parler
@@ -113,12 +115,13 @@ function onMsg(m) {
     p.seen = Date.now(); if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
   } else if (m.t === 'game' && p && chef()?.id === m.id) swap(m.g);
-  else if (m.t === 'go' && G.phase !== 'reveal' && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
+  else if (m.t === 'go' && (free() || G.phase !== 'reveal') && p && chef()?.id === m.id && m.phase === G.phase && m.n === G.n) advance();
 }
 
 function advance() {
   if (G.phase === 'lobby') start();
   else if (G.phase === 'reveal') next();
+  else if (free() && TIMED.includes(G.phase)) endPhase();
   else if (G.phase === 'podium') lobby();
 }
 const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0, won: 0, lost: 0, duels: 0 });
@@ -192,7 +195,7 @@ function reveal() {
     for (const p of list()) { p.gain = gain[p.id] || 0; p.score += p.gain; }
   } else if (q.kind === 'duel') {
     const before = Object.fromEntries(list().map((p) => [p.id, p.score]));
-    for (const p of list()) { const a = G.answers[p.id]?.a || []; p.gain = a.reduce((s, x, k) => s + rushScore(x.i === q.rush[k].ok, x.ms), 0); p.score += p.gain; }
+    for (const p of list()) { const a = G.answers[p.id]?.a || []; p.gain = a.reduce((s, x, k) => s + rushScore(x.i === q.rush[k].ok, free() ? RUSH_MS / 2 : x.ms), 0); p.score += p.gain; }
     const d = duelScores(q.duel, Object.fromEntries(list().map((p) => [p.id, p.gain])), before);
     for (const p of list()) if (d[p.id]) { p.won = d[p.id].won; p.lost = d[p.id].lost; p.score += p.won - p.lost; if (p.won) p.duels++; }
     G.ev = Object.keys(d).filter((id) => d[id].won).sort((a, b) => d[b].won - d[a].won).map((id) => `${nameOf(id)} prend ${pts(d[id].won)} à ${nameOf(q.duel[id])}`);
@@ -202,7 +205,7 @@ function reveal() {
     for (const p of list()) {
       if (p.id === q.reader) continue;
       const a = G.answers[p.id], ok = !!a && a.i === q.ok;
-      p.gain = a ? score(ok, a.ms, dur()) : 0; p.score += p.gain;
+      p.gain = a ? (free() ? ok * FREE_PTS : score(ok, a.ms, dur())) : 0; p.score += p.gain;
       gains.push(p.gain);
       p.streak = ok ? p.streak + 1 : 0; p.best = Math.max(p.best, p.streak);
       if (ok) { p.good++; p.time += a.ms; }
@@ -236,15 +239,16 @@ function tick() {
   else if (TIMED.includes(G.phase)) {
     const left = dur() - (now - G.startedAt), here = actors();
     if (!allIn && here.length && here.every(acted)) allIn = now;
-    if (left <= -GRACE_MS || (allIn && now - allIn > 700) || (G.phase === 'read' && !here.length)) return endPhase();
+    if ((!free() && left <= -GRACE_MS) || (allIn && now - allIn > 700) || (G.phase === 'read' && !here.length)) return endPhase();
+    if (free()) return;
     const s = Math.max(0, Math.ceil(left / 1000));
     if (s !== lastSecond) { if (s <= 5 && s > 0) sfx.tick(); lastSecond = s; live(s); }
   } else if (G.phase === 'reveal') {
     if (G.paused) return;
     // Tout le monde est prêt : inutile d'attendre la fin du compte à rebours
     const here = alive(), all = here.length > 0 && here.every((p) => G.ready[p.id]);
-    const bar = !local && app.querySelector('.nb i'); if (bar) bar.style.width = Math.max(0, ((G.nextAt - now) / waitMs()) * 100) + '%';
-    if (now >= G.nextAt || all) next(); else live(Math.ceil((G.nextAt - now) / 1000));
+    const bar = !local && app.querySelector('.nb i'); if (bar && !free()) bar.style.width = Math.max(0, ((G.nextAt - now) / waitMs()) * 100) + '%';
+    if ((!free() && now >= G.nextAt) || all) next(); else live(Math.ceil((G.nextAt - now) / 1000));
   }
 }
 function live(s) {
@@ -255,7 +259,7 @@ function live(s) {
 
 function awards() {
   const fast = list().filter((p) => p.good >= 3).sort((a, b) => a.time / a.good - b.time / b.good)[0], run = list().sort((a, b) => b.best - a.best)[0], out = [];
-  if (fast) out.push(['Plus rapide', fast.name, (fast.time / fast.good / 1000).toFixed(1).replace('.', ',') + ' s en moyenne']);
+  if (fast && !free()) out.push(['Plus rapide', fast.name, (fast.time / fast.good / 1000).toFixed(1).replace('.', ',') + ' s en moyenne']);
   const liar = list().sort((a, b) => b.trapped - a.trapped)[0], bad = list().sort((a, b) => b.hits - a.hits)[0];
   if (run && run.best > 1) out.push(['Meilleure série', run.name, run.best + " d'affilée"]);
   if (liar && liar.trapped) out.push(['Roi du bluff', liar.name, plural(liar.trapped, 'victime')]);
@@ -269,7 +273,7 @@ function push() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
   const state = {
     game: 'quiz', mode: G.mode, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [], tot: ['lobby', 'podium'].includes(G.phase) && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
-    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, young: !!G.young, teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
+    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (timed || show) ? {
       kind: q.kind, text: G.phase === 'pick' ? '' : q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, duel: q.duel || null, rush: q.rush && G.phase !== 'pick' ? q.rush.map((x) => ({ text: x.text, opts: x.opts, ok: x.ok })) : null, res: show ? q.res || null : null,
@@ -297,6 +301,7 @@ function ctl(a) {
   if (a === 'count') { G.count = { 10: 20, 20: 30, 30: 10 }[G.count]; draw(); soon(); }
   if (a === 'secs') { G.secs = { 10: 15, 15: 20, 20: 30, 30: 10 }[G.secs]; draw(); soon(); }
   if (a === 'level' && G.phase === 'lobby') { G.young = !G.young; store.set('qm-young', G.young); draw(); soon(); }
+  if (a === 'free' && G.phase === 'lobby' && G.young) { G.free = !G.free; store.set('qm-free', G.free); draw(); soon(); }
   if (a === 'aloud') { G.aloud = !G.aloud; store.set('qm-aloud', G.aloud); draw(); soon(); }
   if (a === 'fun') { G.fun = !G.fun; draw(); soon(); }
   if (a === 'teams') { G.teams = { 0: 2, 2: 3, 3: 4, 4: 0 }[G.teams]; dealTeams(); draw(); soon(); }
@@ -315,13 +320,14 @@ const evLine = () => (G.ev.length ? `<p class="ev">${(cur().duel ? G.ev.slice(0,
 
 function draw() {
   if (local) return;
-  app.innerHTML = `<main class="tv ${G.phase}">${views[G.phase]()}</main>${online ? '' : '<div class="net">Connexion en cours...</div>'}`;
+  app.innerHTML = `<main class="tv ${G.phase}">${views[G.phase]()}${TIMED.includes(G.phase) ? pass() : ''}</main>${online ? '' : '<div class="net">Connexion en cours...</div>'}`;
   if (TIMED.includes(G.phase)) { const s = Math.max(0, Math.ceil((dur() - (Date.now() - G.startedAt)) / 1000)); live(s); }
 }
 const head = (q) => `<header><span class="cy">${esc(q.theme)}${q.level ? ', ' + LEVELS[q.level].toLowerCase() : ''}</span><span class="nw">Question ${G.n + 1} sur ${G.qs.length}</span></header>`;
-const timer = () => `<div class="time"><span>Temps</span><div class="bar">${'<i></i>'.repeat(20)}</div><span class="sec" data-left></span></div>`;
+const pass = () => (free() ? '<button class="pass" data-do="next">Continuer sans attendre</button>' : '');
+const timer = () => free() ? '' : `<div class="time"><span>Temps</span><div class="bar">${'<i></i>'.repeat(20)}</div><span class="sec" data-left></span></div>`;
 const doers = (t) => { const ps = list(); return `<div class="row" style="--k:${ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : 6}">${ps.map((p) => chip(p, `<small>${acted(p) ? t : '...'}</small>`)).join('')}</div>`; };
-const nextBar = () => `<footer><button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button><div class="nx"><p><span>${G.paused ? 'En pause' : `${G.n + 1 < G.qs.length ? 'Question suivante' : 'Podium'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p><div class="nb"><i></i></div></div><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
+const nextBar = () => `<footer>${free() ? '' : `<button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button>`}<div class="nx"><p><span>${free() ? 'Suite quand tout le monde est prêt' : G.paused ? 'En pause' : `${G.n + 1 < G.qs.length ? 'Question suivante' : 'Podium'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p>${free() ? '' : `<div class="nb"><i></i></div>`}</div><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
 const special = () => {
   // Au-delà de 10 choix, on garde la vérité et ceux qui ont eu des votes
   const q = cur(), res = q.res.length > 10 ? q.res.filter((r) => r.ok || r.v.length) : q.res, n = res.length;
@@ -336,7 +342,7 @@ const views = {
       <div class="lobr"><h1>${skull()}<span>Quiz de la muerte</span></h1><div class="scan"><p class="big">Scanne le QR code pour jouer</p>${gameTabs('quiz', 'data-game')}</div>
       <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
       <div class="pls">${(G.teams ? ps.sort((a, b) => a.team - b.team) : ps).map((p) => chip(p, G.teams ? `<small>${TEAMS[p.team].name}</small>` : totalOf(p))).join('')}</div></div></div>
-      <footer><div class="opt2"><button data-do="level">${levelLabel(G.young)}</button><button data-do="count">${G.count} questions</button><button data-do="secs">${G.secs} s</button><button data-do="teams">${G.teams ? G.teams + ' équipes' : 'Sans équipe'}</button><button data-do="fun">Surprises : ${G.fun ? 'oui' : 'non'}</button>${G.fun ? `<button data-do="aloud">Lecture : ${G.aloud ? 'oui' : 'non'}</button>` : ''}<button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="theme">${themeLabel()}</button></div><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
+      <footer><div class="opt2"><button data-do="level">${levelLabel(G.young)}</button><button data-do="count">${G.count} questions</button>${G.young ? `<button data-do="free">${freeLabel(G.free)}</button>` : ''}${free() ? '' : `<button data-do="secs">${G.secs} s</button>`}<button data-do="teams">${G.teams ? G.teams + ' équipes' : 'Sans équipe'}</button><button data-do="fun">Surprises : ${G.fun ? 'oui' : 'non'}</button>${G.fun ? `<button data-do="aloud">Lecture : ${G.aloud ? 'oui' : 'non'}</button>` : ''}<button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="theme">${themeLabel()}</button></div><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
   },
   ready: () => `<div class="mid">${skull()}<h1>Préparez-vous</h1><div class="huge" data-left>3</div></div>`,
   pick() {
@@ -350,7 +356,7 @@ const views = {
   },
   read() {
     const q = cur(), r = G.players[q.reader];
-    return `${head(q)}<div class="mid">${creature(r.seed, r.color)}<h1>Écoutez ${esc(r.name)}</h1><p class="big">La question n'est que sur son téléphone. Le chrono part quand c'est lu.</p></div>${timer()}`;
+    return `${head(q)}<div class="mid">${creature(r.seed, r.color)}<h1>Écoutez ${esc(r.name)}</h1><p class="big">La question n'est que sur son téléphone. ${free() ? 'Les réponses arrivent quand c\'est lu.' : 'Le chrono part quand c\'est lu.'}</p></div>${timer()}`;
   },
   bluff() {
     const q = cur();
@@ -363,7 +369,7 @@ const views = {
   question() {
     const q = G.qs[G.n], ps = list(), k = ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : 6;
     return `<header><span class="cy">${esc(q.theme)}, ${LEVELS[q.level].toLowerCase()}</span><span>Question ${G.n + 1} sur ${G.qs.length}</span></header>
-      <div class="time"><span>Temps</span><div class="bar">${'<i></i>'.repeat(20)}</div><span class="sec" data-left></span></div>
+      ${timer()}
       <h1 class="qt">${q.kind === 'reader' ? `Question lue par ${esc(nameOf(q.reader))}` : esc(q.text)}</h1>
       <div class="opts">${q.opts.map((o, i) => `<div class="opt o${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></div>`).join('')}</div>
       <div class="row" style="--k:${k}">${ps.sort((a, b) => b.score - a.score || a.joined - b.joined).map((p) => chip(p, `<small>${G.answers[p.id] ? 'Répondu' : pts(p.score)}</small>`).replace('class="pl', `class="pl ${G.answers[p.id] ? 'done' : ''}`)).join('')}</div>`;

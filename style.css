@@ -8,7 +8,7 @@ button, input { font: inherit; color: inherit; }
 button { font-weight: 700; cursor: pointer; border: 0; border-radius: 14px; background: var(--dim); touch-action: manipulation; }
 button:disabled { cursor: default; opacity: .5; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
-.go { background: var(--ye); color: var(--ink); }
+.go { background: var(--ye); color: var(--on); }
 .cy { color: var(--cy); } .ye { color: var(--hl); } .alert { color: var(--no); } .nw { white-space: nowrap; } .cen { text-align: center; }
 .crea, .skull { display: block; flex: none; }
 .dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; margin-right: .35em; }
@@ -71,7 +71,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .tv .vt.many { grid-template-columns: repeat(3, 1fr); font-size: 2.4rem; gap: .8rem 1.4rem; } .vt.many div { padding: .3rem 1.2rem; min-height: 5rem; } .tv.vote .qt, .tv.bluff .qt { font-size: 4.4rem; }
 .qs { font-size: 3.8rem; }
 .tv .res { display: grid; gap: .8rem 2rem; } .tv .res.two { grid-template-columns: 1fr 1fr; } .tv .res > div { display: flex; align-items: center; gap: 1.4rem; background: var(--panel); border-radius: 1.2rem; padding: .7rem 1.8rem; font-size: 2.8rem; line-height: 1.1; min-width: 0; }
-.tv .res > div.top { background: var(--ye); color: var(--ink); } .tv .res .crea { width: 4.4rem; height: 4.8rem; } .tv .res p { flex: 1; min-width: 0; } .tv .res small { display: block; font-size: 2.2rem; } .tv .res span { font-size: 2.3rem; text-align: right; max-width: 45%; } .tv .res strong { font-size: 3.8rem; }
+.tv .res > div.top { background: var(--ye); color: var(--on); } .tv .res .crea { width: 4.4rem; height: 4.8rem; } .tv .res p { flex: 1; min-width: 0; } .tv .res small { display: block; font-size: 2.2rem; } .tv .res span { font-size: 2.3rem; text-align: right; max-width: 45%; } .tv .res strong { font-size: 3.8rem; }
 .tv .res.two > div { font-size: 2.5rem; padding: .5rem 1.4rem; } .tv .res.two span { font-size: 2.2rem; }
 
 /* Téléphone. Aucun texte sous 17px */
@@ -84,7 +84,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .ph.question h1 { font-size: 25px; line-height: 1.25; } .pa { flex: 1; display: grid; grid-auto-rows: minmax(64px, 1fr); gap: 12px; }
 .ph .opt { gap: 14px; font-size: 23px; line-height: 1.15; text-align: left; border-radius: 16px; } .ph .opt b { opacity: .75; }
 .pa .opt:disabled { opacity: 1; } .pa .opt.dim, .pa .opt:disabled:not(.sel) { opacity: .3; } .pa .sel { outline: 4px solid var(--fg); outline-offset: 2px; }
-.pa.vo { grid-auto-rows: minmax(54px, auto); align-content: start; gap: 10px; } .vo .opt { background: var(--panel); color: var(--fg); font-size: 20px; padding: 6px 14px; } .vo .sel { background: var(--ye); color: var(--ink); } .vo .crea { width: 36px; height: 39px; }
+.pa.vo { grid-auto-rows: minmax(54px, auto); align-content: start; gap: 10px; } .vo .opt { background: var(--panel); color: var(--fg); font-size: 20px; padding: 6px 14px; } .vo .sel { background: var(--ye); color: var(--on); } .vo .crea { width: 36px; height: 39px; }
 .pa.fog { filter: blur(16px); pointer-events: none; }
 .ph .mid { gap: 12px; } .giant .crea { width: 150px; height: 164px; } .ph .huge { font-size: 72px; font-weight: 700; line-height: 1; } .res.good .huge, .tres.good .n { color: var(--good); } .res.bad .huge, .tres.bad .n { color: var(--no); }
 .lect { font-size: 31px !important; line-height: 1.3; } .ro { display: grid; gap: 8px; } .ro b { color: var(--o); margin-right: 8px; } .lie { display: grid; gap: 12px; }
@@ -103,7 +103,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .win { display: flex; align-items: center; gap: 16px; } .win .crea { width: 92px; height: 100px; } .win h1 { color: var(--hl); font-size: 30px; }
 .blow { border: 3px solid var(--hl); border-radius: 16px; padding: 12px; display: grid; gap: 10px; }
 .tg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .tg button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; font-size: 18px; text-align: left; } .tg .crea { width: 34px; height: 37px; } .tg .mine { outline: 3px solid var(--fg); opacity: 1; } .tg .dot { flex: none; margin-right: 6px; } .tg small { display: block; font-size: 17px; font-weight: 400; }
-.rs { display: grid; gap: 8px; } .rs > div { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 12px; padding: 8px 12px; line-height: 1.25; } .rs > div.top { background: var(--ye); color: var(--ink); } .rs p { flex: 1; min-width: 0; } .rs small { display: block; font-size: 17px; } .rs strong { font-size: 24px; } .rs .crea { width: 36px; height: 39px; }
+.rs { display: grid; gap: 8px; } .rs > div { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 12px; padding: 8px 12px; line-height: 1.25; } .rs > div.top { background: var(--ye); color: var(--on); } .rs p { flex: 1; min-width: 0; } .rs small { display: block; font-size: 17px; } .rs strong { font-size: 24px; } .rs .crea { width: 36px; height: 39px; }
 @media (prefers-reduced-motion: reduce) { .pl.done .crea { animation: none; } .nb i { transition: none; } }
 
 /* Rafale du duel */

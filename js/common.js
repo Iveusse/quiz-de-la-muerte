@@ -6,6 +6,8 @@ export const LEVELS = ['', 'Facile', 'Moyen', 'Difficile'];
 export const COLORS = ['#ffffff', '#ffb02e', '#3fd6c8', '#ff8ac6', '#a9dd5c', '#ff8f6b', '#c7a6ff', '#7cc4ff', '#ffe066', '#ff6f7d', '#8fe3b0', '#e8b7ff', '#ffc9a3', '#b5ecff', '#d9c08c', '#c3c9e6'];
 // Réglage commun aux deux jeux, retenu sur l'appareil qui tient la partie
 export const levelLabel = (young) => `Niveau : ${young ? '8-20 ans' : 'adultes'}`;
+export const freeLabel = (free) => `Chrono : ${free ? 'non' : 'oui'}`;
+export const FREE_PTS = 500; // sans chrono, une bonne réponse vaut toujours pareil
 export const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -45,7 +47,7 @@ export const skull = () => creature(LOGO, '#fff7ea', 'skull');
 const LOGO = 7;
 export const TEAMS = [{ name: 'Calaveras', color: '#ffb02e' }, { name: 'Mariachis', color: '#3fd6c8' }, { name: 'Catrinas', color: '#ff8ac6' }, { name: 'Cactus', color: '#a9dd5c' }];
 // Thèmes de couleurs, réglés sur chaque appareil : [clé, nom, fond, accent]. Couleurs complètes dans themes.css.
-export const LOOKS = [['dark', 'Fiesta', '#241038', '#ff4f9a'], ['light', 'Fiesta claire', '#fff3f9', '#b0106a'], ['cenote', 'Cenote', '#06293a', '#7fe7f2'], ['cempa', 'Cempasúchil', '#3b0d16', '#ff9f1c'], ['desert', 'Désert', '#fcf2e0', '#c4541d'], ['neon', 'Néon', '#08080f', '#f4ff52']];
+export const LOOKS = [['dark', 'Fiesta', '#241038', '#ff4f9a'], ['light', 'Fiesta claire', '#fff3f9', '#b0106a'], ['cenote', 'Cenote', '#06293a', '#7fe7f2'], ['cempa', 'Cempasúchil', '#3b0d16', '#ff9f1c'], ['desert', 'Désert', '#fcf2e0', '#c4541d'], ['neon', 'Néon', '#08080f', '#f4ff52'], ['papier', 'Papier', '#ffffff', '#4b2a7b'], ['confetti', 'Confettis', '#ffffff', '#ff4f9a']];
 const look = () => LOOKS.find((l) => l[0] === store.get('qm-theme', 'dark')) || LOOKS[0];
 export function applyTheme() {
   document.documentElement.dataset.theme = look()[0];

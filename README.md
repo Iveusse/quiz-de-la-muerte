@@ -29,6 +29,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 
 - **Quiz** : ses propres questions, du primaire au lycée, et des surprises sans alcool ni sujets d'adultes (`js/jeunes.js`). Le barème et les manches surprises ne changent pas.
 - **Petit bac** : des thèmes plus simples (`YOUNG_THEMES` dans `js/bac/themes.js`), et pas de K, Q, U, W, X, Y ni Z.
+- **Sans chrono** : le réglage « Chrono : non » n'existe que dans ce mode. Chaque étape finit quand tout le monde a répondu. Une bonne réponse vaut 500 points, sans bonus de vitesse. La télé et le premier arrivé ont un bouton « Continuer sans attendre ».
 
 ## Règles du quiz
 
@@ -61,7 +62,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 
 - Retours des joueurs (`js/report.js`) : commentaire, contexte, écran affiché et email facultatif (dans `infos`, effacé avec lui après 90 jours), rangés dans `muerte.reports` (`supabase/retours.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
 - Scanner (`js/scan.js`) : lecteur du navigateur s'il existe, sinon jsQR. L'image reste sur le téléphone.
-- Six thèmes de couleurs au choix sur chaque appareil : Fiesta, Fiesta claire, Cenote, Cempasúchil, Désert et Néon. Pour en ajouter un : un bloc dans `themes.css` et une ligne dans `LOOKS` (`js/common.js`).
+- Huit thèmes de couleurs au choix sur chaque appareil : Fiesta, Fiesta claire, Cenote, Cempasúchil, Désert, Néon, Papier (blanc et violet) et Confettis (fond blanc, coloré). Pour en ajouter un : un bloc dans `themes.css` et une ligne dans `LOOKS` (`js/common.js`).
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères), réglé dans `js/config.js`.

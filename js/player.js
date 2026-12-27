@@ -6,7 +6,7 @@ import { totalList, totalNote } from './tally.js';
 import { probe } from './report.js';
 import { soundOn } from './sound.js';
 import { qrSvg, share } from './invite.js';
-import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe, levelLabel } from './common.js';
+import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe, levelLabel, freeLabel } from './common.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, sound = true, nextAt = 0, draft = '', badSeen = 0, hit = null, rush = [], rt0 = 0, flash = null;
 
@@ -71,22 +71,22 @@ function onState(s) {
   draw();
 }
 const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'], FOG_MS = 4000;
-const left = () => S.len - (performance.now() - t0);
+const left = () => S.free ? 1e9 : S.len - (performance.now() - t0);
 const foggy = () => S.phase === 'question' && my()?.fog && performance.now() - t0 < FOG_MS;
 function tick() {
   if (Date.now() - last > 9000 !== !!app.querySelector('.lost')) draw(true);
   const nx = app.querySelector('[data-next]');
   if (nx && S) {
     const ms = Math.max(0, nextAt - Date.now()), r = S.players.filter((p) => p.r).length;
-    nx.textContent = S.paused ? 'En pause' : `${S.n + 1 < S.total ? 'Question suivante' : 'Podium'} dans ${Math.ceil(ms / 1000)} s`;
+    nx.textContent = S.free ? 'Suite quand tout le monde est prêt' : S.paused ? 'En pause' : `${S.n + 1 < S.total ? 'Question suivante' : 'Podium'} dans ${Math.ceil(ms / 1000)} s`;
     app.querySelector('[data-rd]').textContent = r ? `${r} prêt${r > 1 ? 's' : ''}` : '';
-    if (!S.paused) app.querySelector('.nb i').style.width = (ms / S.wait) * 100 + '%';
+    if (!S.paused && !S.free) app.querySelector('.nb i').style.width = (ms / S.wait) * 100 + '%';
   }
   const an = app.querySelector('[data-ans]'); if (an && S) an.textContent = `${S.players.filter((p) => p.a).length} sur ${S.players.length - (S.q?.reader ? 1 : 0)} ${S.phase === 'question' ? 'ont répondu' : 'ont fini'}`;
   if (!TIMED.includes(S?.phase)) return;
   if (S.phase === 'rush' && rush.length < RUSH_N && flash === null) {
     const l = RUSH_MS - (performance.now() - rt0), b = app.querySelector('.rb i'); if (b) b.style.width = Math.max(0, (l / RUSH_MS) * 100) + '%';
-    if (l <= 0) rushAnswer(-1);
+    if (l <= 0 && !S.free) rushAnswer(-1);
   }
   const pa = app.querySelector('.pa'); if (pa) pa.classList.toggle('fog', !!foggy());
   const fb = app.querySelector('.fogby'); if (fb) fb.hidden = !foggy();
@@ -99,9 +99,10 @@ function draw(force) {
   if (!joined) return;
   const lost = Date.now() - last > 9000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.aloud, S?.young, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
+  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.aloud, S?.young, S?.free, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
   if (!force && k === key) return; key = k;
-  app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p)}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
+  app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p) + pass()}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
+  const ft = app.querySelector('.ft'), ps = app.querySelector('.pass'); if (ft && ps) ft.append(ps);
   app.querySelectorAll('[data-ru]').forEach((b) => { b.onclick = () => rushAnswer(+b.dataset.ru); });
   bindLooks(app);
   app.querySelectorAll('[data-game]').forEach((b) => { b.onclick = () => room.send('msg', { t: 'game', id: me.id, g: b.dataset.game }); });
@@ -147,7 +148,7 @@ const duelMsg = (p) => {
   const f = foe(p); if (!f) return '';
   return `<div class="dl"><p>${p.won ? `Duel gagné : tu prends <b class="ye">${pts(p.won)}</b> à ${esc(f.name)}` : f.gain > p.gain ? `Duel perdu contre ${esc(f.name)}` : `Duel nul contre ${esc(f.name)}`}</p>${p.lost ? `<p class="alert">On t'a pris ${pts(p.lost)} points en duel</p>` : ''}</div>`;
 };
-const clock = () => `<div class="time"><div class="bar">${'<i></i>'.repeat(20)}</div><span data-left></span></div>`;
+const clock = () => S.free ? '' : `<div class="time"><div class="bar">${'<i></i>'.repeat(20)}</div><span data-left></span></div>`;
 const count = () => '<p class="cen" data-ans></p>';
 const verdict = (p) => {
   if (S.q.kind === 'who') return p.gain ? 'Dans la majorité !' : p.a === null ? 'Pas voté !' : 'Minoritaire !';
@@ -162,8 +163,10 @@ const blow = (p) => {
   const t = S.players.filter((x) => rival(x) && (hit === 'steal' ? !x.robbed && x.score > 0 : !x.fog));
   return `${ev}<div class="blow"><p class="ye">${hit === 'steal' ? 'Tu voles qui ?' : 'Tu embrumes qui ?'}</p><div class="tg">${t.map((x) => `<button data-to="${esc(x.id)}">${creature(x.seed, x.color)}<span>${esc(x.name)}</span></button>`).join('') || '<p>Plus personne à viser.</p>'}</div><button data-hit="">Annuler</button></div>`;
 };
-const foot = (p) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p><div class="nb"><i></i></div>
-  <div class="set">${engine ? `<button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button>` : ''}<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend les autres' : 'Je suis prêt'}</button></div></div>`;
+// Sans chrono, celui qui a lancé peut avancer si quelqu'un traîne
+const pass = () => (S.free && S.chef === me.id && [...TIMED, 'reveal'].includes(S.phase) ? '<button class="pass" data-go>Continuer sans attendre</button>' : '');
+const foot = (p) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p>${S.free ? '' : '<div class="nb"><i></i></div>'}
+  <div class="set">${engine && !S.free ? `<button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button>` : ''}<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend les autres' : 'Je suis prêt'}</button></div></div>`;
 const teamEnd = (p) => { const w = S.tms.filter((t) => t.rank === 1); return w.length > 1 ? 'Égalité !' : w[0].i === p.team ? 'Ton équipe gagne !' : `Les ${TEAMS[w[0].i].name} gagnent !`; };
 const tabs = () => (S.chef === me.id ? gameTabs('quiz', 'data-game') : '');
 const other = () => (S.chef === me.id ? `<button data-game="${otherGame('quiz')}">Jouer au ${GAMES[otherGame('quiz')].toLowerCase()}</button>` : '');
@@ -176,11 +179,11 @@ const views = {
   rush: (p) => {
     const f = foe(p), k = flash !== null ? rush.length - 1 : rush.length, q = S.q.rush[k];
     if (!q) return `${top(p)}<div class="mid"><h1>Terminé !</h1><p>${f ? `On attend ${esc(f.name)} et les autres.` : 'On attend les autres.'}</p>${count()}</div>`;
-    return `<header><span>Question ${k + 1} sur ${RUSH_N}</span><span class="ye">${f ? 'contre ' + esc(f.name) : ''}</span></header><div class="nb rb"><i></i></div><h1>${esc(q.text)}</h1>
+    return `<header><span>Question ${k + 1} sur ${RUSH_N}</span><span class="ye">${f ? 'contre ' + esc(f.name) : ''}</span></header>${S.free ? '' : '<div class="nb rb"><i></i></div>'}<h1>${esc(q.text)}</h1>
       <div class="pa">${q.opts.map((o, i) => `<button data-ru="${i}" class="opt o${i} ${flash === null ? '' : i === q.ok ? 'yes' : i === flash ? 'no' : 'dim'}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`;
   },
   read: (p) => { const r = S.players.find((x) => x.id === S.q.reader); return r?.id === me.id
-    ? `${top(p)}${clock()}<p class="cy">À toi de lire à voix haute, tu es le seul à voir la question</p><h1 class="lect">${esc(S.q.text)}</h1><div class="sp"></div><p>Tu ne réponds pas, mais tu gagnes la moyenne de ceux qui trouvent. Alors lis bien !</p><button class="go" data-read>C'est lu, top chrono !</button>`
+    ? `${top(p)}${clock()}<p class="cy">À toi de lire à voix haute, tu es le seul à voir la question</p><h1 class="lect">${esc(S.q.text)}</h1><div class="sp"></div><p>Tu ne réponds pas, mais tu gagnes la moyenne de ceux qui trouvent. Alors lis bien !</p><button class="go" data-read>${S.free ? 'C\'est lu !' : 'C\'est lu, top chrono !'}</button>`
     : `${top(p)}${clock()}<div class="mid"><div class="giant">${creature(r?.seed || 1, r?.color)}</div><h1>Écoute ${esc(r?.name || '')}</h1><p>La question ne s'affichera pas, il faut tendre l'oreille.</p></div>`; },
   bluff: (p) => `${top(p)}${clock()}<p class="cy">Le bluff</p><h1>${esc(S.q.text)}</h1>${mine ? `<div class="mid"><p>Ton bluff est parti :</p><h1 class="ye">${esc(mine.text)}</h1><p>Garde un air innocent.</p></div>`
     : `<form class="lie"><label for="lie">Invente une fausse réponse crédible. +250 points par joueur piégé.</label><input id="lie" maxlength="45" autocomplete="off" required>${p.bad ? '<p class="alert">Trop proche de la vérité ! Trouve autre chose.</p>' : ''}<button class="go">Envoyer mon bluff</button></form>`}<div class="sp"></div>${count()}`,
@@ -194,7 +197,7 @@ const views = {
     if (S.q.reader === me.id) return `${top(p)}<div class="mid res good"><h1>Merci pour la lecture</h1><div class="huge">+${pts(p.gain)}</div><p>${p.gain ? "C'est la moyenne de ceux qui ont trouvé." : "Personne n'a trouvé, donc zéro pour tout le monde."}</p></div>${blow(p)}${foot(p)}`;
     const rk = S.q.rush && p.ra.filter((x, k) => x === S.q.rush[k].ok).length, ok = S.q.rush ? net(p) > 0 : p.a === S.ok, above = S.players.filter((x) => x.score > p.score).pop();
     return `${top(p)}<div class="mid res ${ok ? 'good' : 'bad'}"><h1>${S.q.rush ? `${rk} sur ${RUSH_N}` : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><div class="huge">${S.q.rush ? signed(net(p)) : ok ? '+' + pts(p.gain) : '0'}</div>
-      <p>${S.q.rush ? '' : ok ? `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 && !S.q.rush ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}${duelMsg(p)}
+      <p>${S.q.rush ? '' : ok ? S.free ? '' : `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 && !S.q.rush ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}${duelMsg(p)}
       <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${blow(p)}${foot(p)}`;
   },
   podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(p) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${totalList(S.tot, me.id)}${other()}${lead('On rejoue')}`,
@@ -206,7 +209,7 @@ const table = {
   lobby: (p) => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>${totalNote(S.tot, me.id)}
     <p class="cy">${S.players.length} joueur${S.players.length > 1 ? 's' : ''}</p>
     <div class="ppl">${S.players.map((x) => `<span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b></span>`).join('')}</div>${teamPick(p)}<div class="sp"></div>
-    ${engine ? `<div class="set"><button data-ctl="level">${levelLabel(S.young)}</button><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>${S.fun ? `<button data-ctl="aloud">Question lue à voix haute : ${S.aloud ? 'oui' : 'non'}</button>` : ''}</div>` : ''}${lookPicker()}
+    ${engine ? `<div class="set"><button data-ctl="level">${levelLabel(S.young)}</button><button data-ctl="count">${S.count} questions</button>${S.young ? `<button data-ctl="free">${freeLabel(S.free)}</button>` : ''}${S.free ? '' : `<button data-ctl="secs">${S.secs} s</button>`}<button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>${S.fun ? `<button data-ctl="aloud">Question lue à voix haute : ${S.aloud ? 'oui' : 'non'}</button>` : ''}</div>` : ''}${lookPicker()}
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => {
     if (S.q.res) return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
