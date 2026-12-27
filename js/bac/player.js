@@ -5,9 +5,9 @@ import { totalList, totalNote } from '../tally.js';
 import { probe } from '../report.js';
 import { soundOn } from '../sound.js';
 import { qrSvg, share } from '../invite.js';
-import { THEMES, PEOPLE } from './themes.js';
+import { themesOf, PEOPLE } from './themes.js';
 import { goodLetter, needRule, MAX_LEN, NB } from './rules.js';
-import { esc, pts, store, creature, stayAwake, lookPicker, bindLooks, loadMe, saveMe } from '../common.js';
+import { esc, pts, store, creature, stayAwake, lookPicker, bindLooks, loadMe, saveMe, levelLabel } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, key = '', engine = null, sound = true, nextAt = 0;
@@ -126,7 +126,7 @@ function draw(force) {
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui ni le clavier
   const k = JSON.stringify([ph, S?.n, !!p, S?.chef === me.id, sound,
     ph === 'write' && [sheet.done, sheet.steal, aim], ph === 'check' && [chk, S.rows.map((r) => [r.id, r.w, r.st]), S.len],
-    ph === 'reveal' && [p?.r, S.paused, S.next], ph === 'lobby' && [S.next, S.rounds, S.secs, p?.color, S.players.map((x) => [x.id, x.name, x.seed, x.color])]]);
+    ph === 'reveal' && [p?.r, S.paused, S.next], ph === 'lobby' && [S.next, S.rounds, S.secs, S.young, p?.color, S.players.map((x) => [x.id, x.name, x.seed, x.color])]]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${ph || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[ph] || views[ph])(p)}</div>`;
   $$('[data-ctl]').forEach((b) => { b.onclick = () => { if (engine) sound = engine.ctl(b.dataset.ctl); else say('ctl', { a: b.dataset.ctl }); draw(); }; });
@@ -182,9 +182,9 @@ const other = () => (S.chef === me.id ? `<button data-game="${otherGame('bac')}"
 const lead = (t) => (boss() ? `<button class="go" data-go>${t}</button>` : '');
 // Le premier arrivé peut choisir un thème précis dans la liste, ou tout retirer au sort
 const themes = (t) => (!S.next.length ? '' : `<div class="nt"><p class="cy">${t}</p>${boss()
-  ? `${S.next.map((x, i) => `<select data-th="${i}" aria-label="Thème ${i + 1}">${[...THEMES].sort((a, b) => a.localeCompare(b, 'fr')).map((y) => `<option ${y === x ? 'selected' : ''} ${y !== x && S.next.includes(y) ? 'disabled' : ''}>${esc(y)}</option>`).join('')}</select>`).join('')}<button data-ctl="mix">Tirer 5 autres thèmes</button>`
+  ? `${S.next.map((x, i) => `<select data-th="${i}" aria-label="Thème ${i + 1}">${[...themesOf(S.young)].sort((a, b) => a.localeCompare(b, 'fr')).map((y) => `<option ${y === x ? 'selected' : ''} ${y !== x && S.next.includes(y) ? 'disabled' : ''}>${esc(y)}</option>`).join('')}</select>`).join('')}<button data-ctl="mix">Tirer 5 autres thèmes</button>`
   : `<ul>${S.next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>`);
-const sets = () => `<div class="set">${boss() ? `<button data-ctl="rounds">${S.rounds} manches</button><button data-ctl="secs">${S.secs} s</button>${engine ? `<button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>` : ''}` : ''}</div>${lookPicker()}`;
+const sets = () => `<div class="set">${boss() ? `<button data-ctl="level">${levelLabel(S.young)}</button><button data-ctl="rounds">${S.rounds} manches</button><button data-ctl="secs">${S.secs} s</button>${engine ? `<button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>` : ''}` : ''}</div>${lookPicker()}`;
 const foot = (p) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p><div class="nb"><i></i></div>
   <div class="set">${engine ? `<button data-ctl="pause">${S.paused ? 'Reprendre' : 'Pause'}</button>` : ''}<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend les autres' : 'Je suis prêt'}</button></div></div>`;
 const mine = (p) => { const g = S.grid[me.id]; return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${p.gain >= 4000 ? 'Carnage !' : p.gain >= 2000 ? 'Bien joué !' : p.gain ? 'Mouais...' : 'La honte !'}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div>

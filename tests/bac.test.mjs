@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { score, ranking, same, goodLetter, verdicts, settleSteals, refused, needed, needRule, pickThemes, pickLetter, ALPHABET } from '../js/bac/rules.js';
 import { found } from '../js/bac/lookup.js';
-import { THEMES, PEOPLE } from '../js/bac/themes.js';
+import { THEMES, YOUNG_THEMES, PEOPLE } from '../js/bac/themes.js';
 import { shuffle } from '../js/common.js';
 
 test('points', () => {
@@ -34,7 +34,7 @@ test('refus à la majorité des autres', () => {
 });
 test('thèmes', () => {
   assert.equal(new Set(THEMES).size, THEMES.length); assert.ok(THEMES.every((t) => t.length <= 30));
-  for (const p of PEOPLE) assert.ok(THEMES.includes(p), p);
+  for (const p of PEOPLE) assert.ok(THEMES.includes(p) || YOUNG_THEMES.includes(p), p);
   let seen = [];
   for (let i = 0; i < 15; i++) { const l = pickThemes(THEMES, 5, seen, shuffle); assert.equal(new Set(l).size, 5); assert.ok(l.every((t) => !seen.includes(t))); seen = seen.concat(l); }
   assert.equal(pickThemes(THEMES, 5, THEMES, shuffle).length, 5);

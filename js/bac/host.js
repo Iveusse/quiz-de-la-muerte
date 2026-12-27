@@ -1,9 +1,9 @@
 import { qrSvg } from '../invite.js';
-import { THEMES, PEOPLE, FREE } from './themes.js';
+import { themesOf, PEOPLE, FREE } from './themes.js';
 import { unknown } from './lookup.js';
 import { openRoom } from '../net.js';
 import { score, ranking, same, verdicts, settleSteals, refused, needed, needRule, pickThemes, pickLetter, MAX_PLAYERS, MAX_LEN, NB } from './rules.js';
-import { esc, pts, COLORS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel } from '../common.js';
+import { esc, pts, COLORS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel, levelLabel } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
 import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from '../life.js';
 import { countGame } from '../stats.js';
@@ -25,7 +25,7 @@ export function startHost(root, resume, table = null, from = null) {
   if (!local) document.body.className = 'host';
   const old = resume && savedGame();
   G = old || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', rounds: 5, secs: 60, players: {}, order: 0, n: -1, k: 0, next: [], themes: [], used: [], sheets: {}, votes: {}, grid: {}, unk: [], known: [], ready: {} };
-  if (!old) mix();
+  if (!old) { G.young = store.get('qm-young', false); mix(); }
   if (from) for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
   G.tally = from?.tally || G.tally || newTally();
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
@@ -99,7 +99,7 @@ function onMsg(m) {
   } else if (m.t === 'rdy' && G.phase === 'reveal' && m.n === G.n) {
     if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
-  } else if (m.t === 'ctl' && chef()?.id === m.id && ['theme', 'mix', 'rounds', 'secs'].includes(m.a)) ctl(m.a, m.i, m.v);
+  } else if (m.t === 'ctl' && chef()?.id === m.id && ['theme', 'mix', 'rounds', 'secs', 'level'].includes(m.a)) ctl(m.a, m.i, m.v);
   else if (m.t === 'game' && chef()?.id === m.id) swap(m.g);
   else if (m.t === 'go' && ['lobby', 'podium'].includes(G.phase) && chef()?.id === m.id && m.phase === G.phase) advance();
 }
@@ -110,8 +110,8 @@ function advance() {
   else if (G.phase === 'podium') { mix(); G.phase = 'lobby'; G.n = -1; commit(); }
 }
 const blank = () => ({ score: 0, gain: 0, good: 0, time: 0, dups: 0, noes: 0, stole: false, loot: 0 });
-const seen = () => store.get('pb-seen', []);
-function mix() { G.next = pickThemes(THEMES, NB, [...seen(), ...G.next], shuffle); }
+const seenKey = () => (G.young ? 'pb-seen-j' : 'pb-seen'), seen = () => store.get(seenKey(), []);
+function mix() { G.next = pickThemes(themesOf(G.young), NB, [...seen(), ...G.next], shuffle); }
 function start() {
   if (!alive().length) return;
   countGame(G, 'bac', alive().length);
@@ -121,8 +121,8 @@ function start() {
 function next() {
   if (last()) { return finish(); }
   G.n++; G.paused = false; G.themes = G.next;
-  store.set('pb-seen', [...seen(), ...G.themes].slice(-Math.floor(THEMES.length * 0.8)));
-  G.letter = pickLetter(G.used, shuffle); G.used.push(G.letter);
+  store.set(seenKey(), [...seen(), ...G.themes].slice(-Math.floor(themesOf(G.young).length * 0.8)));
+  G.letter = pickLetter(G.used, shuffle, G.young); G.used.push(G.letter);
   G.sheets = {}; G.votes = {}; G.grid = {}; G.unk = []; G.known = []; G.ready = {};
   G.phase = 'ready'; G.nextAt = Date.now() + SPIN_MS; sfx.question(); commit();
 }
@@ -236,7 +236,7 @@ const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); 
 function push() {
   const c = chef(), timed = TIMED.includes(G.phase), show = G.phase === 'reveal';
   const state = {
-    game: 'bac', mode: G.mode, phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
+    game: 'bac', mode: G.mode, phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, young: !!G.young, paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
     next: editable() ? G.next : [], themes: G.n >= 0 ? G.themes : [], letter: G.n >= 0 && G.phase !== 'ready' ? G.letter : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     rows: G.phase === 'check' ? rows().map(({ p, c: x }) => ({ id: p.id, w: x.w, st: x.st, by: thieves(p.id), u: x.st === 'ok' ? hint(x.w) : '', no: against(p.id), need: needed(others(p.id), sure(x.w)) })) : null,
@@ -263,11 +263,12 @@ function ctl(a, i, v) {
   if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 10000; }
   if (a === 'rounds' && G.phase === 'lobby') G.rounds = cycle(ROUNDS, G.rounds);
   if (a === 'secs' && G.phase === 'lobby') G.secs = cycle(SECS, G.secs);
+  if (a === 'level' && G.phase === 'lobby') { G.young = !G.young; store.set('qm-young', G.young); G.next = []; mix(); }
   if (a === 'mix' && editable()) mix();
   // Sans thème précisé, on en tire un autre au hasard
   if (a === 'theme' && editable() && Number.isInteger(i) && i >= 0 && i < NB) {
-    if (v && (!THEMES.includes(v) || G.next.includes(v))) return sound;
-    G.next = G.next.map((t, j) => (j === i ? v || pickThemes(THEMES.filter((x) => !G.next.includes(x)), 1, seen(), shuffle)[0] : t));
+    if (v && (!themesOf(G.young).includes(v) || G.next.includes(v))) return sound;
+    G.next = G.next.map((t, j) => (j === i ? v || pickThemes(themesOf(G.young).filter((x) => !G.next.includes(x)), 1, seen(), shuffle)[0] : t));
   }
   if (a === 'look') cycleLook();
   if (a === 'sound') { sound = !sound; setSound(sound); }
@@ -295,7 +296,7 @@ const views = {
       <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
       <div class="pls">${ps.map((p) => chip(p, totalOf(p))).join('')}</div></div></div>
       <div><p class="cy lb">Thèmes de la première manche, touche pour en changer</p>${draws()}</div>
-      <footer><button data-do="rounds">${G.rounds} manches</button><button data-do="secs">${G.secs} secondes</button><button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="look">${themeLabel()}</button><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
+      <footer><div class="opt2"><button data-do="level">${levelLabel(G.young)}</button><button data-do="rounds">${G.rounds} manches</button><button data-do="secs">${G.secs} secondes</button><button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="look">${themeLabel()}</button></div><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
   },
   ready: () => `<header><span class="cy">La lettre arrive...</span>${round()}</header><div class="play"><div class="let" data-spin>?</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div><p class="big cen">Téléphones en main</p>`,
   write: () => `<header><span class="cy">Un mot par thème, qui commence par ${G.letter}</span>${round()}</header>${timer()}<div class="play"><div class="let">${G.letter}</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div>${doers((p) => (acted(p) ? 'Terminé' : `${filled(p)} sur ${NB}`))}`,

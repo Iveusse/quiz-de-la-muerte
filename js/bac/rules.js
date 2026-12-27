@@ -1,6 +1,8 @@
 // Règles pures, testées dans tests/rules.test.mjs
 export const MAX_PLAYERS = 16, NB = 5, MAX_LEN = 40;
 export const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+// Mode jeunes : sans K, Q, U, W, X, Y et Z, qui ont trop peu de mots
+export const YOUNG_ALPHABET = [...'ABCDEFGHIJLMNOPRSTV'];
 
 // Réponse valide : 500 points, plus jusqu'à 500 selon la rapidité
 export function score(ok, ms, durationMs) {
@@ -45,9 +47,9 @@ export function pickThemes(all, count, avoid, shuffle) {
   const old = new Set(avoid), l = shuffle(all);
   return [...l.filter((t) => !old.has(t)), ...l.filter((t) => old.has(t)).sort((a, b) => avoid.lastIndexOf(a) - avoid.lastIndexOf(b))].slice(0, count);
 }
-export function pickLetter(used, shuffle) {
-  const free = ALPHABET.filter((l) => !used.includes(l));
-  return shuffle(free.length ? free : ALPHABET)[0];
+export function pickLetter(used, shuffle, young = false) {
+  const all = young ? YOUNG_ALPHABET : ALPHABET, free = all.filter((l) => !used.includes(l));
+  return shuffle(free.length ? free : all)[0];
 }
 // « 2 refus, 3 si le mot est reconnu »
 export const needRule = (others) => { const a = needed(others), b = needed(others, true); return `${a} refus${b > a ? `, ${b} si le mot est reconnu` : ''}`; };

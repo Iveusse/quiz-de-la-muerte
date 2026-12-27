@@ -27,7 +27,7 @@ body.host { overflow: hidden; display: grid; place-items: center; }
 .tv.podium { padding-top: 9rem; padding-bottom: 0; } .tv.podium::before { height: 7.4rem; } .tv.lobby { padding-top: 7rem; } .tv.lobby::before { height: 5.6rem; }
 .tv button { padding: 1.2rem 2.2rem; font-size: 2.6rem; border-radius: 1.4rem; }
 .tv header, .tv footer { display: flex; justify-content: space-between; align-items: center; gap: 2rem; } .tv header { font-weight: 700; }
-.lobby footer { gap: 1.4rem; } .lobby footer .go { margin-left: auto; font-size: 3.2rem; padding: 1.1rem 4rem; }
+.opt2 { display: flex; flex-wrap: wrap; gap: 1rem; } .lobby footer { gap: 1.4rem; } .lobby footer .go { margin-left: auto; font-size: 3.2rem; padding: 1.1rem 4rem; }
 .time { display: flex; align-items: center; gap: 2rem; color: var(--hl); font-weight: 700; }
 .tv .time { font-size: 3.2rem; } .tv .bar { gap: .7rem; } .tv .bar i { height: 1.8rem; } .tv .sec { font-size: 5.4rem; line-height: 1; min-width: 6.4rem; text-align: right; }
 .pl { display: flex; align-items: center; gap: 1rem; min-width: 0; font-size: 2.4rem; line-height: 1.15; }

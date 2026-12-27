@@ -23,6 +23,13 @@ Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d
 
 À chaque fin de partie, les points s'ajoutent au total du salon, quiz et petit bac confondus, avec le nombre de victoires. Il s'affiche à partir de la deuxième partie. En équipe, chacun garde ses propres points et toute l'équipe gagnante prend une victoire. Un nouveau salon repart de zéro (`js/tally.js`).
 
+### Mode jeunes, de 8 à 20 ans
+
+Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux jeux et reste retenu sur l'appareil.
+
+- **Quiz** : ses propres questions, du primaire au lycée, et des surprises sans alcool ni sujets d'adultes (`js/jeunes.js`). Le barème et les manches surprises ne changent pas.
+- **Petit bac** : des thèmes plus simples (`YOUNG_THEMES` dans `js/bac/themes.js`), et pas de K, Q, U, W, X, Y ni Z.
+
 ## Règles du quiz
 
 - Une bonne réponse vaut 500 points, plus jusqu'à 500 selon la rapidité. Une erreur vaut 0.
@@ -40,7 +47,7 @@ Dans le salon ou sur le podium, la télé et le premier arrivé peuvent passer d
 ## Règles du petit bac
 
 - 5 thèmes sont tirés au sort à chaque manche. Avant la manche, on peut en changer : au hasard sur la télé, ou au choix dans la liste sur le téléphone du premier arrivé.
-- La lettre tombe au dernier moment, sans redite dans la partie. Les 26 lettres peuvent sortir.
+- La lettre tombe au dernier moment, sans redite dans la partie. Les 26 lettres peuvent sortir, 19 en mode jeunes.
 - Une réponse valide vaut 500 points, plus jusqu'à 500 selon la rapidité. L'heure retenue est celle de la dernière modification du mot.
 - **Doublon** : si deux joueurs ont la même réponse, elle vaut 0 pour tous. Accents, majuscules, articles et pluriels ne comptent pas.
 - **Mauvaise lettre** : 0, vérifié automatiquement. L'article peut être ignoré (Le Havre va pour L ou H), et pour une personne on accepte le prénom ou le nom.

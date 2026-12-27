@@ -18,7 +18,21 @@ export const THEMES = [
   'Chanteur ou chanteuse', 'Acteur ou actrice', 'Sportif ou sportive', 'Célébrité', 'Personnage historique',
   'Personnage de fiction', 'Super-héros ou méchant', 'Groupe de musique',
 ];
+// Mode jeunes, de 8 à 20 ans : des thèmes concrets, où l'on trouve vite un mot
+export const YOUNG_THEMES = [
+  'Animal', 'Pays', 'Ville', 'Prénom de fille', 'Prénom de garçon', 'Métier', 'Fruit ou légume', 'Dessert ou gâteau', 'Boisson',
+  'Marque', 'Film', 'Dessin animé', 'Série télé', 'Chanson', 'Sport', 'Couleur', 'Partie du corps', 'Vêtement ou accessoire',
+  'Instrument de musique', 'Objet de la cuisine', 'Objet de la salle de bain', 'Dans une trousse', 'Dans une valise', 'À la plage',
+  'À la ferme', "Dans l'espace", 'Au supermarché', "À l'école", 'Au camping', 'Dans la forêt', 'Animal marin', 'Insecte ou petite bête',
+  'Bonbon ou biscuit', 'Ingrédient de pizza', 'Jeu vidéo', 'Jeu de société', 'Jouet', 'Livre ou BD', 'Moyen de transport',
+  'Cadeau de rêve', 'Excuse pour un retard', 'Insulte gentille', 'Ce qui sent mauvais', 'Ce qui fait du bruit', 'Ce qui est rond', 'Ce qui est froid',
+  'Ce qui vole', 'Déguisement', 'Nom pour un chat ou un chien', 'Verbe', 'Mot anglais', 'Dans une fête', 'À Noël',
+  'Chanteur ou chanteuse', 'Sportif ou sportive', 'Célébrité', 'Personnage de fiction', 'Super-héros ou méchant',
+  'Dans ta chambre', 'Dans la rue', 'Dans un parc', 'Au petit déjeuner', 'Au zoo', 'Dans un château', 'Se mange avec les doigts', 'Ce qui fait peur',
+  'Personnage de dessin animé', 'YouTubeur ou influenceur', 'Appli ou site internet', 'Pokémon ou créature',
+];
+export const themesOf = (young) => (young ? YOUNG_THEMES : THEMES);
 // Pour ces thèmes, le prénom ou le nom peut commencer par la lettre
-export const PEOPLE = new Set(['Chanteur ou chanteuse', 'Acteur ou actrice', 'Sportif ou sportive', 'Célébrité', 'Personnage historique', 'Personnage de fiction', 'Super-héros ou méchant']);
+export const PEOPLE = new Set(['Chanteur ou chanteuse', 'Acteur ou actrice', 'Sportif ou sportive', 'Célébrité', 'Personnage historique', 'Personnage de fiction', 'Super-héros ou méchant', 'Personnage de dessin animé', 'YouTubeur ou influenceur']);
 // Réponses trop libres pour que l'indice « introuvable sur Wikipédia » ait un sens
 export const FREE = /^(Phobie|Insulte|Mot d'amour|Excuse|Cadeau|Raison|Mauvaise|Ce qui|Nom pour|Résolution)/;

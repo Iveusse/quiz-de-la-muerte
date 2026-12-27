@@ -6,7 +6,7 @@ import { totalList, totalNote } from './tally.js';
 import { probe } from './report.js';
 import { soundOn } from './sound.js';
 import { qrSvg, share } from './invite.js';
-import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe } from './common.js';
+import { esc, pts, LETTERS, LEVELS, creature, stayAwake, TEAMS, signed, lookPicker, bindLooks, loadMe, saveMe, levelLabel } from './common.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, sound = true, nextAt = 0, draft = '', badSeen = 0, hit = null, rush = [], rt0 = 0, flash = null;
 
@@ -99,7 +99,7 @@ function draw(force) {
   if (!joined) return;
   const lost = Date.now() - last > 9000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.aloud, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
+  const k = JSON.stringify([lost, S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.fun, S?.aloud, S?.young, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.phase === 'lobby' && S.players.map((x) => [x.id, x.name, x.seed, x.color, x.team]), S?.teams, S?.count, S?.secs, S?.paused, sound]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? wait() : (S.mode === 'table' && table[S.phase] || views[S.phase])(p)}</div>${lost ? `<div class="net lost">${S?.mode === 'table' ? 'Le téléphone de ' + esc(S.players.find((x) => x.id === S.chef)?.name || 'celui qui a lancé') + ' ne répond plus. Le jeu doit y rester ouvert.' : 'La partie ne répond plus, on réessaie...'}</div>` : ''}`;
   app.querySelectorAll('[data-ru]').forEach((b) => { b.onclick = () => rushAnswer(+b.dataset.ru); });
@@ -206,7 +206,7 @@ const table = {
   lobby: (p) => `${tabs()}<div class="inv"><div class="qrp">${qrSvg(code)}</div><p>Scanne pour jouer, ou tape le code <b class="ye">${esc(code)}</b></p><button data-share>Partager le lien</button></div>${totalNote(S.tot, me.id)}
     <p class="cy">${S.players.length} joueur${S.players.length > 1 ? 's' : ''}</p>
     <div class="ppl">${S.players.map((x) => `<span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b></span>`).join('')}</div>${teamPick(p)}<div class="sp"></div>
-    ${engine ? `<div class="set"><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>${S.fun ? `<button data-ctl="aloud">Question lue à voix haute : ${S.aloud ? 'oui' : 'non'}</button>` : ''}</div>` : ''}${lookPicker()}
+    ${engine ? `<div class="set"><button data-ctl="level">${levelLabel(S.young)}</button><button data-ctl="count">${S.count} questions</button><button data-ctl="secs">${S.secs} s</button><button data-ctl="teams">${S.teams ? S.teams + ' équipes' : 'Sans équipe'}</button><button data-ctl="fun">Surprises : ${S.fun ? 'oui' : 'non'}</button><button data-ctl="sound">Son ${sound ? 'activé' : 'coupé'}</button>${S.fun ? `<button data-ctl="aloud">Question lue à voix haute : ${S.aloud ? 'oui' : 'non'}</button>` : ''}</div>` : ''}${lookPicker()}
     ${lead('Lancer la partie') || `<p class="cen">${esc(S.players.find((x) => x.id === S.chef)?.name || '')} va lancer la partie</p>`}`,
   reveal: (p) => {
     if (S.q.res) return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
