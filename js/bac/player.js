@@ -7,7 +7,7 @@ import { bindBar } from '../menu.js';
 import { probe } from '../report.js';
 import { themesOf, PEOPLE } from './themes.js';
 import { goodLetter, needRule, MAX_LEN, NB } from './rules.js';
-import { esc, pts, store, creature, stayAwake, loadMe } from '../common.js';
+import { esc, pts, store, creature, petals, isNew, stayAwake, loadMe } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, key = '', engine = null, born = 0, nextAt = 0;
@@ -52,7 +52,7 @@ function onState(s) {
   if (s.give) return;
   if (s.game && s.game !== 'bac') return nav.swap(s.game, { role: 'player', code });
   const fresh = !S || S.phase !== s.phase || S.n !== s.n || (s.phase === 'check' && S.k !== s.k);
-  last = Date.now(); S = s; if (fresh) scrollTo(0, 0);
+  last = Date.now(); S = s; if (fresh) { scrollTo(0, 0); isNew(); }
   const start = performance.now() - (s.len - s.left);
   if (TIMED.includes(s.phase) && (fresh || Math.abs(start - t0) > 1500)) t0 = start;
   if (fresh && s.phase === 'write') {
@@ -174,7 +174,7 @@ const themes = (t) => (!S.next.length ? '' : `<div class="nt"><p class="cy">${t}
 const pass = () => (S.free && boss() && TIMED.includes(S.phase) ? '<button class="pass" data-go>Continuer sans attendre</button>' : '');
 const next = (p) => foot(S, p, boss(), S.n + 1 < S.rounds ? 'Manche suivante' : 'Voir le podium');
 const end = () => endFoot(S, boss());
-const mine = (p) => { const g = S.grid[me.id]; return `<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${p.gain >= 4000 ? 'Carnage !' : p.gain >= 2000 ? 'Bien joué !' : p.gain ? 'Mouais...' : 'La honte !'}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div>
+const mine = (p) => { const g = S.grid[me.id]; return `<div class="tres ${p.gain ? 'good' : 'bad'}"><div class="rea ${p.gain ? 'yay' : 'nay'}">${creature(p.seed, p.color)}</div><h1>${p.gain >= 4000 ? 'Carnage !' : p.gain >= 2000 ? 'Bien joué !' : p.gain ? 'Mouais...' : 'La honte !'}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div>
   ${g ? `<div class="my">${g.map((c, i) => `<div class="s-${c.st}"><p><small>${esc(S.themes[i])}</small><b>${esc(c.w) || '...'}</b></p><span>${c.pts ? '+' + pts(c.pts) : c.by ? 'Volé par ' + esc(c.by) : STATUS[c.st]}</span></div>`).join('')}</div>` : ''}`; };
 const place = (p) => { const above = S.players.filter((x) => x.score > p.score).pop(); return `<p class="pos cen">${above ? `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}` : 'Tu es en tête'}</p>`; };
 const nameOf = (id) => S.players.find((x) => x.id === id)?.name || '?';
@@ -194,13 +194,13 @@ const views = {
     <div class="sp"></div><div class="ft">${count()}<button class="${chk.ok ? '' : 'go'}" data-ok>${chk.ok ? 'Validé, on attend les autres' : chk.no.length ? 'Valider mes refus' : vote ? 'Tout est bon' : 'Suivant'}</button></div>`;
   },
   reveal: (p) => `${top(p)}${mine(p)}${place(p)}${boss() ? themes('Prochaine manche') : ''}<div class="sp"></div>${next(p)}`,
-  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${board()}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`,
+  podium: (p) => `${top(p)}${petals()}<div class="mid"><div class="giant">${creature(p.seed, p.color, p.rank === 1)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${board()}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`,
 };
 
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
 const board = () => `${teamBoard(S.teams, S.tms)}<div class="tb">${S.players.map((x) => `<div class="${x.id === me.id ? 'meu' : ''}"><span>${x.rank}</span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b><span>${pts(x.score)}</span>${S.phase === 'reveal' ? `<span class="g ${x.gain ? 'ye' : ''}">${x.gain ? '+' + pts(x.gain) : 0}</span>` : ''}</div>`).join('')}</div>`;
 const table = {
   reveal: (p) => `${top(p)}${mine(p)}${board()}${boss() ? themes('Prochaine manche') : ''}<div class="sp"></div>${next(p)}`,
-  podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `${top(p)}<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
+  podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `${top(p)}${petals()}<div class="win"><div class="giant">${creature(w[0].seed, w[0].color, true)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
     ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`; },
 };

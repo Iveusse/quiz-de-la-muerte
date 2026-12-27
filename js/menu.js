@@ -33,7 +33,7 @@ export function invite(code) {
   s.el.querySelector('[data-sh]').onclick = async (e) => { const t = await share(code); if (t) e.target.textContent = t; };
 }
 export function looks(sound) {
-  const s = sheet('Couleurs et son', `${lookPicker()}${sound ? '<button type="button" data-snd></button>' : '<p>Le son sort de l\'écran qui tient la partie : la télé, ou le téléphone qui a ouvert le salon.</p>'}`);
+  const s = sheet('Style et son', `${lookPicker()}${sound ? '<button type="button" data-snd></button>' : '<p>Le son sort de l\'écran qui tient la partie : la télé, ou le téléphone qui a ouvert le salon.</p>'}`);
   bindLooks(s.el);
   const b = s.el.querySelector('[data-snd]'); if (!b) return;
   const paint = () => { b.textContent = `Son : ${soundOn() ? 'oui' : 'non'}`; }; paint(); b.onclick = () => { unlock(); setSound(!soundOn()); paint(); };
@@ -52,7 +52,7 @@ export function openMenu(c) {
   if (chef && salon) add('Changer les équipes', () => c.teams());
   add("Inviter quelqu'un", () => invite(code));
   add('Voir les règles', () => showRules(S?.game), 'b');
-  add('Couleurs et son', () => looks(!!engine), 'b');
+  add('Style et son', () => looks(!!engine), 'b');
   add('Mon nom et ma tête', () => profile(me, c.hi), 'b');
   if (chef && S.players.length > 1) add('Donner la main à un autre', () => {
     const s = sheet('Donner la main', `<p>Qui choisit les jeux et passe à la suite ?</p><div class="tg">${S.players.filter((p) => p.id !== me.id).map((p) => `<button type="button" data-to="${esc(p.id)}">${creature(p.seed, p.color)}<span>${esc(p.name)}</span></button>`).join('')}</div>`);

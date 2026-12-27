@@ -61,7 +61,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 
 - Retours des joueurs (`js/report.js`) : commentaire, contexte, écran affiché et email facultatif (dans `infos`, effacé avec lui après 90 jours), rangés dans `muerte.reports` (`supabase/retours.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
 - Scanner (`js/scan.js`) : lecteur du navigateur s'il existe, sinon jsQR. L'image reste sur le téléphone.
-- Huit thèmes de couleurs au choix sur chaque appareil : Fiesta, Fiesta claire, Cenote, Cempasúchil, Désert, Néon, Papier (blanc et violet) et Confettis (fond blanc, coloré). Pour en ajouter un : un bloc dans `themes.css` et une ligne dans `LOOKS` (`js/common.js`).
+- Trois styles au choix sur chaque appareil : **Sucre** (par défaut), **Lotería** et **Néon**. Couleurs, polices et matières dans `skins.css`, têtes de mort dans `js/calavera.js`, liste dans `LOOKS` (`js/common.js`). `themes.css` contient ce qui est commun à tous.
 - Ajouter un jeu : une ligne dans `GAMES` (`js/life.js`), ses règles (`js/regles.js`), ses réglages (`js/salon/settings.js`) et son module dans `js/main.js`.
 - Barre du haut, menu et bas d'écran communs : `js/ui.js`, `js/menu.js` et `salon.css`.
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.
@@ -72,4 +72,4 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
 - Petit bac : thèmes dans `js/bac/themes.js`, règles dans `js/bac/rules.js`. Les réponses à vérifier sont envoyées à Wikipédia et au Wiktionnaire, sans nom de joueur (`js/bac/lookup.js`).
 - `npm test` vérifie les règles des deux jeux, le format des questions et les contrastes des thèmes.
-- `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), jsQR (Apache 2.0), polices Nunito et Ribeye (OFL).
+- `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), jsQR (Apache 2.0), polices Bagel Fat One, Figtree, Caprasimo, Bricolage Grotesque, Tilt Neon et Outfit (OFL).

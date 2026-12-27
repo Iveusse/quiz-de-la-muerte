@@ -89,6 +89,10 @@ function draw(force) {
     draw(true); });
   $$('[data-th]').forEach((s) => { s.onfocus = () => { picking = Date.now(); }; s.onchange = () => { picking = 0; say('theme', { i: +s.dataset.th, v: s.value }); s.blur(); }; s.onblur = () => { picking = 0; draw(true); }; });
 }
+const ICONS = {
+  quiz: '<svg aria-hidden="true" viewBox="0 0 64 74"><path d="M37 4 9 42h18l-6 28 34-42H35Z"/></svg>',
+  bac: '<svg aria-hidden="true" viewBox="0 0 64 74"><path d="M10 66 32 8l22 58M18 47h28"/></svg>',
+};
 const seg = (label, attr, opts, cur) => `<div class="sg"><p>${label}</p><div class="gm" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" ${attr(v)} aria-pressed="${v === cur}">${t}</button>`).join('')}</div></div>`;
 const opt = (label, k, name, cur = S.set[k]) => seg(label, (v) => `data-k="${k}" data-v='${JSON.stringify(v)}'`, OPTS[k].map((v) => [v, name(v)]), cur);
 const yes = (v) => (v ? 'Oui' : 'Non');
@@ -105,7 +109,7 @@ function hub(p) {
     ${S.teams ? `<div class="tm1" style="--c:${T ? T.color : 'var(--panel)'}" ${T ? 'data-in' : ''}><span>Ton équipe</span><b>${T ? T.name : 'Pas encore choisie'}</b></div>` : ''}${crowd}${evening()}<div class="sp"></div>
     <div class="cmd"><p class="cen"><b>${esc(chief?.name || '')} choisit le jeu...</b></p>${S.teams ? `<button type="button" data-page="teams" class="${S.how === 'joueurs' && !T ? 'go' : ''}">${S.how === 'joueurs' ? (T ? "Changer d'équipe" : 'Choisir mon équipe') : 'Voir les équipes'}</button>` : ''}</div>`;
   return `${head}${asked()}<div class="inv1"><div class="qrp">${qrSvg(code)}</div><div><button type="button" data-share>Partager le lien</button>${S.mode === 'table' ? '<button type="button" data-tv>Ajouter une télé</button>' : '<p class="mut">La télé affiche le salon. Toi, tu commandes d\'ici.</p>'}</div></div>${crowd}
-    <h2>On joue à quoi ?</h2><div class="gs">${Object.keys(GAMES).map((g) => `<button type="button" data-pick="${g}" aria-pressed="${g === S.pick}"><b>${GAMES[g]}</b><span>${about(g, S.set)}</span></button>`).join('')}</div>${evening()}<div class="sp"></div>
+    <h2>On joue à quoi ?</h2><div class="gs">${Object.keys(GAMES).map((g) => `<button type="button" data-pick="${g}" aria-pressed="${g === S.pick}">${ICONS[g]}<b>${GAMES[g]}</b><span>${about(g, S.set)}</span></button>`).join('')}</div>${evening()}<div class="sp"></div>
     <div class="cmd"><div class="set"><button type="button" data-page="teams">${teamText()}</button><button type="button" data-page="set">Réglages</button></div><button type="button" class="go" data-go>Lancer le ${GAMES[S.pick].toLowerCase()}</button></div>`;
 }
 function setPage() {

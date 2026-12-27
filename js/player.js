@@ -6,7 +6,7 @@ import { totalList } from './tally.js';
 import { bar, dot as mark, foot, endFoot, teamBoard, teamEnd, waiting, lostText } from './ui.js';
 import { bindBar } from './menu.js';
 import { probe } from './report.js';
-import { esc, pts, LETTERS, LEVELS, creature, stayAwake, signed, loadMe } from './common.js';
+import { esc, pts, LETTERS, LEVELS, creature, petals, isNew, stayAwake, signed, loadMe } from './common.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, born = 0, nextAt = 0, draft = '', badSeen = 0, hit = null, rush = [], rt0 = 0, flash = null;
 
@@ -49,7 +49,7 @@ function onState(s) {
   if (s.give) return;
   if (s.game && s.game !== 'quiz') return nav.swap(s.game, { role: 'player', code });
   const fresh = !S || S.phase !== s.phase || S.n !== s.n;
-  last = Date.now(); S = s; if (fresh) scrollTo(0, 0);
+  last = Date.now(); S = s; if (fresh) { scrollTo(0, 0); isNew(); }
   if (TIMED.includes(s.phase) && fresh) { t0 = performance.now() - (s.len - s.left); mine = null; draft = ''; badSeen = 0; rush = []; flash = null; rt0 = performance.now(); }
   if (fresh) hit = null;
   // Bluff refusé car trop proche de la vérité : on rouvre la saisie
@@ -171,29 +171,31 @@ const views = {
     <p class="cy">${esc(S.q.theme)}, ${LEVELS[S.q.level].toLowerCase()}</p><h1>${S.q.kind === 'reader' ? `Question lue par ${esc(S.players.find((x) => x.id === S.q.reader)?.name || '')}` : esc(S.q.text)}</h1>${p.fog ? `<p class="fogby alert" hidden>${esc(p.fog)} t'a embrumé !</p>` : ''}
     <div class="pa">${S.q.opts.map((o, i) => `<button data-i="${i}" class="opt o${i} ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine ? 'disabled' : ''}><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>${S.mode === 'table' ? count() : ''}`,
   reveal: (p) => {
-    if (S.q.res) return `${top(p)}<div class="mid res ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><div class="huge">${p.gain ? '+' + pts(p.gain) : 0}</div><p>Regarde la télé, ça va parler.</p></div>${blow(p)}${next(p)}`;
-    if (S.q.reader === me.id) return `${top(p)}<div class="mid res good"><h1>Merci pour la lecture</h1><div class="huge">+${pts(p.gain)}</div><p>${p.gain ? "C'est la moyenne de ceux qui ont trouvé." : "Personne n'a trouvé, donc zéro pour tout le monde."}</p></div>${blow(p)}${next(p)}`;
+    if (S.q.res) return `${top(p)}<div class="mid res ${p.gain ? 'good' : 'bad'}">${react(p, p.gain)}<h1>${verdict(p)}</h1><div class="huge">${p.gain ? '+' + pts(p.gain) : 0}</div><p>Regarde la télé, ça va parler.</p></div>${blow(p)}${next(p)}`;
+    if (S.q.reader === me.id) return `${top(p)}<div class="mid res good">${react(p, true)}<h1>Merci pour la lecture</h1><div class="huge">+${pts(p.gain)}</div><p>${p.gain ? "C'est la moyenne de ceux qui ont trouvé." : "Personne n'a trouvé, donc zéro pour tout le monde."}</p></div>${blow(p)}${next(p)}`;
     const rk = S.q.rush && p.ra.filter((x, k) => x === S.q.rush[k].ok).length, ok = S.q.rush ? net(p) > 0 : p.a === S.ok, above = S.players.filter((x) => x.score > p.score).pop();
-    return `${top(p)}<div class="mid res ${ok ? 'good' : 'bad'}"><h1>${S.q.rush ? `${rk} sur ${RUSH_N}` : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><div class="huge">${S.q.rush ? signed(net(p)) : ok ? '+' + pts(p.gain) : '0'}</div>
+    return `${top(p)}<div class="mid res ${ok ? 'good' : 'bad'}">${react(p, ok)}<h1>${S.q.rush ? `${rk} sur ${RUSH_N}` : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><div class="huge">${S.q.rush ? signed(net(p)) : ok ? '+' + pts(p.gain) : '0'}</div>
       <p>${S.q.rush ? '' : ok ? S.free ? '' : `Répondu en ${(p.ms / 1000).toFixed(1).replace('.', ',')} s` : `C'était ${LETTERS[S.ok]}, ${esc(S.q.opts[S.ok])}`}</p>${p.streak > 1 && !S.q.rush ? `<p class="ye">${p.streak} bonnes réponses d'affilée</p>` : ''}${duelMsg(p)}
       <p class="pos">${p.rank === 1 ? 'Tu es en tête' : `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}`}</p></div>${blow(p)}${next(p)}`;
   },
-  podium: (p) => `${top(p)}<div class="mid"><div class="giant">${creature(p.seed, p.color)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${board()}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`,
+  podium: (p) => `${top(p)}${petals()}<div class="mid"><div class="giant">${creature(p.seed, p.color, p.rank === 1)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${board()}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`,
 };
 
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
+// Sa tête saute de joie ou fait non
+const react = (p, ok) => `<div class="rea ${ok ? 'yay' : 'nay'}">${creature(p.seed, p.color)}</div>`;
 const board = () => `${teamBoard(S.teams, S.tms)}<div class="tb">${S.players.map((x) => `<div class="${x.id === me.id ? 'meu' : ''}"><span>${x.rank}</span>${creature(x.seed, x.color)}<b>${dot(x)}${esc(x.name)}</b><span>${pts(x.score)}</span>${S.phase === 'reveal' ? `<span class="g ${net(x) > 0 ? 'ye' : ''}">${signed(net(x))}</span>` : ''}</div>`).join('')}</div>`;
 const table = {
   reveal: (p) => {
-    if (S.q.res) return `${top(p)}<div class="tres ${p.gain ? 'good' : 'bad'}"><h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
+    if (S.q.res) return `${top(p)}<div class="tres ${p.gain ? 'good' : 'bad'}">${react(p, p.gain)}<h1>${verdict(p)}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div><p class="cy">${esc(S.q.text)}</p>
       <div class="rs">${S.q.res.filter((r) => r.v.length || r.by.length || r.ok).map((r) => `<div class="${r.top ? 'top' : ''}">${r.color ? creature(r.seed, r.color) : ''}<p><b>${esc(r.label)}</b><small>${S.q.kind === 'bluff' ? (r.ok ? 'La vérité. ' : r.by.length ? 'Bluff de ' + r.by.map(esc).join(' et ') + '. ' : 'Bluff du jeu. ') : ''}${r.v.length ? 'Voté par ' + r.v.map(esc).join(', ') : 'Aucun vote'}</small></p><strong>${r.v.length}</strong></div>`).join('')}</div>
       ${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}${blow(p)}${board()}<div class="sp"></div>${next(p)}`;
-    if (S.q.rush) { const k = p.ra.filter((x, i) => x === S.q.rush[i].ok).length; return `${top(p)}<div class="tres ${net(p) > 0 ? 'good' : 'bad'}"><h1>${k} sur ${RUSH_N}</h1><span class="n">${signed(net(p))}</span></div>${duelMsg(p)}
+    if (S.q.rush) { const k = p.ra.filter((x, i) => x === S.q.rush[i].ok).length; return `${top(p)}<div class="tres ${net(p) > 0 ? 'good' : 'bad'}">${react(p, net(p) > 0)}<h1>${k} sur ${RUSH_N}</h1><span class="n">${signed(net(p))}</span></div>${duelMsg(p)}
       <div class="rs">${S.q.rush.map((x, i) => `<div><p>${esc(x.text)}<b class="${p.ra[i] === x.ok ? 'okk' : 'kok'}">${esc(x.opts[x.ok])}</b></p><strong class="${p.ra[i] === x.ok ? 'okk' : 'kok'}">${p.ra[i] === x.ok ? 'Oui' : 'Non'}</strong></div>`).join('')}</div>
       ${blow(p)}${board()}<div class="sp"></div>${next(p)}`; }
-    const lu = S.q.reader === me.id, ok = lu || p.a === S.ok; return `${top(p)}<div class="tres ${ok ? 'good' : 'bad'}"><h1>${lu ? 'Bien lu !' : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><span class="n">${ok ? '+' + pts(p.gain) : 0}</span></div>
+    const lu = S.q.reader === me.id, ok = lu || p.a === S.ok; return `${top(p)}<div class="tres ${ok ? 'good' : 'bad'}">${react(p, ok)}<h1>${lu ? 'Bien lu !' : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><span class="n">${ok ? '+' + pts(p.gain) : 0}</span></div>
     <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
     ${blow(p)}${board()}<div class="sp"></div>${next(p)}`; },
-  podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `${top(p)}<div class="win"><div class="giant">${creature(w[0].seed, w[0].color)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
+  podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `${top(p)}${petals()}<div class="win"><div class="giant">${creature(w[0].seed, w[0].color, true)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : w.length > 1 ? 'Égalité !' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne !'}</h1></div>
     ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`; },
 };

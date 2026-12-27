@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#241038">
+<meta name="theme-color" content="#a5188f">
 <meta name="robots" content="noindex">
 <title>Jeux de la muerte</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -19,12 +19,13 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="vendor/nunito-800.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('qm-theme'))||'dark'}catch(e){}</script>
+<link rel="preload" href="vendor/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=JSON.parse(localStorage.getItem('qm-theme'))}catch(e){}document.documentElement.dataset.theme=/^(sucre|loteria|neon)$/.test(t)?t:'sucre'</script>
 <link rel="stylesheet" href="style.css" data-game="quiz">
 <link rel="stylesheet" href="bac.css" data-game="bac" media="not all">
 <link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="salon.css">
+<link rel="stylesheet" href="skins.css">
 </head>
 <body>
 <div id="app"></div>

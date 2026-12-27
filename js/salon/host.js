@@ -3,7 +3,7 @@ import { openRoom } from '../net.js';
 import { MAX_PLAYERS } from '../rules.js';
 import { themesOf } from '../bac/themes.js';
 import { pickThemes, NB } from '../bac/rules.js';
-import { esc, pts, COLORS, TEAMS, store, shuffle, creature, stayAwake, cycleLook, themeLabel } from '../common.js';
+import { esc, pts, COLORS, TEAMS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel } from '../common.js';
 import { every, listen, onStop, stopAll, nav, crewOf, chefOf, GAMES, ALIVE_MS } from '../life.js';
 import { newTally, totals } from '../tally.js';
 import { sfx, unlock, setSound, soundOn } from '../sound.js';
@@ -138,9 +138,9 @@ const chip = (p) => `<div class="pl ${isHere(p) ? '' : 'off'}">${creature(p.seed
 function draw() {
   if (local) return;
   const ps = list(), c = chef(), wait = ps.filter((p) => !(p.team >= 0));
-  app.innerHTML = `<main class="tv sal"><header><h1>Jeux de la muerte</h1><b>Salon ${G.code}</b></header>
+  app.innerHTML = `<main class="tv sal"><header><div class="ttl">${ps.length ? skull() : ''}<h1>Jeux de la muerte</h1></div><b>Salon ${G.code}</b></header>
     <div class="sl"><div class="qr">${qrSvg(G.code)}<p>Scanne pour entrer</p></div><div class="slr">
-      ${!ps.length ? '<h2>On attend du monde...</h2><p class="big">Le premier arrivé choisit le jeu depuis son téléphone.</p>'
+      ${!ps.length ? skull() + '<h2>On attend du monde...</h2><p class="big">Le premier arrivé choisit le jeu depuis son téléphone.</p>'
     : G.teams ? `<div class="tcs n${G.teams}">${TEAMS.slice(0, G.teams).map((t, i) => `<section style="--c:${t.color}"><h2>${t.name}</h2><div>${ps.filter((p) => p.team === i).map(chip).join('')}</div></section>`).join('')}</div>${wait.length ? `<p class="cy">Sans équipe : ${wait.map((p) => esc(p.name)).join(', ')}</p>` : ''}`
       : `<div class="pls">${ps.map(chip).join('')}</div>`}
       ${c ? `<p class="big"><b>${esc(c.name)}</b> choisit le jeu. Pour l'instant : <b class="ye">${GAMES[G.pick]}</b>, ${about(G.pick, G.set)}</p>` : ''}
