@@ -6,9 +6,14 @@ export const listen = (el, ev, f) => { el.addEventListener(ev, f); onStop(() => 
 export const stopAll = () => { stops.splice(0).forEach((f) => f()); };
 
 export const GAMES = { quiz: 'Quiz', bac: 'Petit bac' };
-export const otherGame = (g) => (g === 'quiz' ? 'bac' : 'quiz');
-// Rempli par main.js : nav.swap(jeu, { role: 'host' | 'table' | 'player', code, crew })
+// Rempli par main.js :
+// nav.swap(jeu ou 'salon', { role: 'host' | 'table' | 'player', code, crew, tally, salon }) et nav.home()
 export const nav = {};
-// Joueurs transmis à l'autre jeu : ils gardent leur place, leur couleur et leur tête
-export const crewOf = (players) => players.map(({ id, name, seed, color, joined, seen }) => ({ id, name, seed, color, joined, seen }));
-export const gameTabs = (g, attr) => `<div class="gm" role="group" aria-label="Choix du jeu">${Object.entries(GAMES).map(([k, n]) => `<button type="button" ${attr}="${k}" aria-pressed="${k === g}">${n}</button>`).join('')}</div>`;
+export const ALIVE_MS = 13000;
+// Joueurs transmis du salon au jeu, et retour : ils gardent leur place, leur couleur, leur tête et leur équipe
+export const crewOf = (players) => players.map(({ id, name, seed, color, joined, seen, team = -1 }) => ({ id, name, seed, color, joined, seen, team }));
+// Celui qui commande : le joueur choisi, sinon celui dont le téléphone tient la partie, sinon le premier arrivé
+export function chefOf(G) {
+  const here = Object.values(G.players).filter((p) => Date.now() - p.seen < ALIVE_MS);
+  return here.find((p) => p.id === G.boss) || (G.owner && G.players[G.owner]) || here.sort((a, b) => a.joined - b.joined)[0];
+}

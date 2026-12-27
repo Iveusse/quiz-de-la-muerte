@@ -1,33 +1,38 @@
-import { qrSvg } from '../invite.js';
 import { themesOf, PEOPLE, FREE } from './themes.js';
 import { unknown } from './lookup.js';
 import { openRoom } from '../net.js';
 import { score, ranking, same, verdicts, settleSteals, refused, needed, needRule, pickThemes, pickLetter, MAX_PLAYERS, MAX_LEN, NB } from './rules.js';
-import { esc, pts, COLORS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel, levelLabel, freeLabel, FREE_PTS } from '../common.js';
+import { esc, pts, COLORS, store, shuffle, creature, skull, stayAwake, FREE_PTS, TEAMS } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
-import { every, listen, onStop, nav, otherGame, crewOf, gameTabs, GAMES } from '../life.js';
+import { every, listen, onStop, nav, crewOf, chefOf } from '../life.js';
+import { teamPills, dot } from '../ui.js';
+import { teamTotals } from '../rules.js';
+import { level, smallest } from '../salon/teams.js';
+import { isFree } from '../salon/settings.js';
 import { countGame } from '../stats.js';
 import { newTally, addGame, totals, totalScreen } from '../tally.js';
-import { sfx, unlock, setSound, soundOn } from '../sound.js';
+import { sfx, unlock } from '../sound.js';
 
 const BOARD_MS = 10000;
 const SAVE = 'pb-game', SPIN_MS = 4500, CHECK_MS = 30000, QUICK_MS = 7000, REVEAL_MS = 40000, GRACE_MS = 1500, ALIVE_MS = 13000;
-const ROUNDS = [3, 5, 8, 10], SECS = [45, 60, 90, 120], TIMED = ['write', 'check'];
-let G, room, app, online = false, sound = true, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
+const TIMED = ['write', 'check'];
+let G, room, app, online = false, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
 
-export const savedGame = () => { const g = store.get(SAVE, null); return g && (g.phase !== 'podium' || g.tally) && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
+export const savedGame = () => { const g = store.get(SAVE, null); return g && g.salon && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
 
 // Avec `table`, pas d'écran de télé : ce moteur tourne sur le téléphone du joueur qui a lancé la partie.
 // table = { id, onState, onStatus }, et la fonction renvoie de quoi lui parler en direct.
-// from = { code, crew } quand on arrive de l'autre jeu : même salon, mêmes joueurs
+// from = { code, crew, teams, tally, salon } : le salon confie ses joueurs, ses équipes et ses réglages, et la partie démarre
 export function startHost(root, resume, table = null, from = null) {
-  app = root; local = table; online = false; lastSecond = -1; allIn = 0; lastTick = Date.now(); sound = soundOn(); swapped = from ? Date.now() : 0; unlock(); stayAwake();
+  app = root; local = table; online = false; lastSecond = -1; allIn = 0; lastTick = Date.now(); swapped = from ? Date.now() : 0; unlock(); stayAwake();
   if (!local) document.body.className = 'host';
-  const old = resume && savedGame();
-  G = old || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', rounds: 5, secs: 60, players: {}, order: 0, n: -1, k: 0, next: [], themes: [], used: [], sheets: {}, votes: {}, grid: {}, unk: [], known: [], ready: {} };
-  if (!old) { G.young = store.get('qm-young', false); G.free = store.get('qm-free', false); mix(); }
-  if (from) for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
-  G.tally = from?.tally || G.tally || newTally();
+  const old = !from && resume && savedGame();
+  G = old || { code: from.code, phase: 'ready', nextAt: Date.now() + 1e9, players: {}, order: 0, n: -1, k: 0, next: [], themes: [], used: [], sheets: {}, votes: {}, grid: {}, unk: [], known: [], ready: {}, teams: from.teams, tally: from.tally, salon: from.salon };
+  if (from) {
+    const s = G.salon.set; Object.assign(G, { rounds: s.rounds, secs: s.bsecs, young: s.young, free: isFree(s), next: s.next });
+    for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
+  }
+  G.boss = G.salon.boss;
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
   if (old && TIMED.includes(G.phase)) G.startedAt = Date.now();
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + REVEAL_MS;
@@ -36,8 +41,8 @@ export function startHost(root, resume, table = null, from = null) {
   onStop(() => { clearTimeout(sendTimer); room.close(); });
   every(tick, 100);
   every(push, 2000);
-  if (from) { G.savedAt = Date.now(); store.set(SAVE, G); }
-  if (local) return { code: G.code, send: onMsg, ctl, push };
+  if (from) { const t = setTimeout(start, 0); onStop(() => clearTimeout(t)); } // une fois le téléphone branché sur ce moteur
+  if (local) return { code: G.code, send: onMsg, push };
   listen(app, 'click', onClick);
   listen(window, 'keydown', (e) => { if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); advance(); } });
   draw();
@@ -45,18 +50,18 @@ export function startHost(root, resume, table = null, from = null) {
 
 const list = () => Object.values(G.players);
 const alive = () => list().filter((p) => Date.now() - p.seen < ALIVE_MS);
-// Passer à l'autre jeu, entre deux parties
-function swap(game) {
-  if (!GAMES[game] || game === 'bac' || !['lobby', 'podium'].includes(G.phase)) return;
-  store.set(SAVE, null); // la suite est sauvegardée par l'autre jeu
-  nav.swap(game, { role: local ? 'table' : 'host', code: G.code, crew: crewOf(alive()), tally: G.tally });
+// Retour au salon, à la fin ou en cours de partie. Les points d'une partie arrêtée ne comptent pas.
+function salon() {
+  store.set(SAVE, null); // la suite est sauvegardée par le salon
+  nav.swap('salon', { role: local ? 'table' : 'host', code: G.code, crew: crewOf(alive()), tally: G.tally, salon: { ...G.salon, boss: G.boss, set: { ...G.salon.set, next: [] } } });
 }
-const chef = () => (G.owner ? G.players[G.owner] : null) || alive().sort((a, b) => a.joined - b.joined)[0];
+const chef = () => chefOf(G);
+const tms = () => (G.teams ? teamTotals(list(), G.teams) : []);
 // Sans chrono, réservé au mode jeunes : une étape finit quand tout le monde a fini, ou quand le chef passe à la suite
 const free = () => !!(G.young && G.free);
 const dur = () => (G.phase === 'check' ? G.len : G.secs * 1000);
 const last = () => G.n + 1 >= G.rounds;
-const editable = () => G.phase === 'lobby' || (G.phase === 'reveal' && !last());
+const editable = () => G.phase === 'reveal' && !last();
 const acted = (p) => (G.phase === 'write' ? !!G.sheets[p.id]?.done : !!G.votes[p.id]?.ok);
 const filled = (p) => (G.sheets[p.id]?.a || []).filter((x, i) => x.w || G.sheets[p.id].steal?.i === i).length;
 
@@ -67,7 +72,8 @@ function onMsg(m) {
     if (!p) {
       if (list().length >= MAX_PLAYERS) return;
       const taken = new Set(list().map((x) => x.color));
-      p = G.players[m.id] = { id: m.id, name: '', seed: 1, color: COLORS.find((c) => !taken.has(c)) || COLORS[0], ...blank(), joined: ++G.order, seen: 0 };
+      p = G.players[m.id] = { id: m.id, name: '', seed: 1, color: COLORS.find((c) => !taken.has(c)) || COLORS[0], ...blank(), joined: ++G.order, seen: 0, team: -1 };
+      if (G.teams) p.team = smallest(list(), G.teams);
       sfx.join();
     }
     const fresh = Date.now() - p.seen > ALIVE_MS;
@@ -79,7 +85,7 @@ function onMsg(m) {
   }
   if (!p) return;
   if (m.t === 'bye') {
-    p.seen = 0; if (G.phase === 'lobby') delete G.players[m.id];
+    p.seen = 0; if (m.q && G.phase === 'podium') delete G.players[m.id];
     draw(); soon();
     return;
   }
@@ -87,7 +93,7 @@ function onMsg(m) {
   if (m.t === 'sheet' && G.phase === 'write' && m.n === G.n && Array.isArray(m.a)) {
     const old = G.sheets[m.id], rev = Number(m.rev) || 0;
     if (old && rev <= old.rev) return soon();
-    const st = m.steal, steal = st && !p.stole && Number.isInteger(st.i) && st.i >= 0 && st.i < NB && st.to !== m.id && G.players[st.to] ? { i: st.i, to: st.to } : null;
+    const st = m.steal, steal = st && !p.stole && Number.isInteger(st.i) && st.i >= 0 && st.i < NB && st.to !== m.id && G.players[st.to] && !(G.teams && G.players[st.to].team === p.team) ? { i: st.i, to: st.to } : null;
     G.sheets[m.id] = { rev, done: !!m.done, steal, a: Array.from({ length: NB }, (_, i) => ({ w: String(m.a[i]?.w || '').replace(/\s+/g, ' ').trim().slice(0, MAX_LEN), ms: Math.min(Math.max(Number(m.a[i]?.ms) || 0, 0), G.secs * 1000) })) };
     if (m.done && !old?.done) sfx.answer();
     if (!m.done) allIn = 0;
@@ -101,23 +107,28 @@ function onMsg(m) {
   } else if (m.t === 'rdy' && G.phase === 'reveal' && m.n === G.n) {
     if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
-  } else if (m.t === 'ctl' && chef()?.id === m.id && ['theme', 'mix', 'rounds', 'secs', 'level', 'free'].includes(m.a)) ctl(m.a, m.i, m.v);
-  else if (m.t === 'game' && chef()?.id === m.id) swap(m.g);
-  else if (m.t === 'go' && (['lobby', 'podium'].includes(G.phase) || (free() && m.n === G.n && (G.phase !== 'check' || m.k === G.k))) && chef()?.id === m.id && m.phase === G.phase) advance();
+  } else if (chef()?.id === m.id) {
+    if (m.t === 'salon') salon();
+    else if (m.t === 'boss' && G.players[m.to]) { G.boss = m.to; draw(); soon(); }
+    else if (m.t === 'pause' && G.phase === 'reveal') ctl('pause');
+    else if (m.t === 'ctl' && ['theme', 'mix'].includes(m.a)) ctl(m.a, m.i, m.v);
+    else if (m.t === 'go' && m.phase === G.phase && m.n === G.n && (G.phase !== 'check' || m.k === G.k)) advance();
+  }
 }
 
 function advance() {
-  if (G.phase === 'lobby') start();
-  else if (G.phase === 'reveal') next();
+  if (G.phase === 'reveal') next();
   else if (free() && G.phase === 'write') correct();
   else if (free() && G.phase === 'check') closeTheme();
-  else if (G.phase === 'podium') { mix(); G.phase = 'lobby'; G.n = -1; commit(); }
+  else if (G.phase === 'podium') { mix(); start(); } // on rejoue, mêmes équipes et mêmes réglages
 }
 const blank = () => ({ score: 0, gain: 0, good: 0, time: 0, dups: 0, noes: 0, stole: false, loot: 0 });
 const seenKey = () => (G.young ? 'pb-seen-j' : 'pb-seen'), seen = () => store.get(seenKey(), []);
 function mix() { G.next = pickThemes(themesOf(G.young), NB, [...seen(), ...G.next], shuffle); }
 function start() {
-  if (!alive().length) return;
+  const here = alive(); if (!here.length) return;
+  for (const p of list()) if (!here.includes(p)) delete G.players[p.id];
+  level(list(), G.teams);
   countGame(G, 'bac', alive().length);
   for (const p of list()) Object.assign(p, blank());
   G.n = -1; G.used = []; sfx.start(); next();
@@ -185,9 +196,11 @@ function reveal() {
 }
 // Fin de partie : on ajoute les points au total du salon. La télé montre le podium, puis le total.
 function finish() {
-  const won = ranking(list()).filter((p) => p.rank === 1);
+  const best = tms().filter((t) => t.rank === 1).map((t) => t.i);
+  const won = G.teams ? list().filter((p) => best.includes(p.team)) : ranking(list()).filter((p) => p.rank === 1);
   countGame(G, 'bac', alive().length, true);
   addGame(G.tally, list(), won.map((p) => p.id));
+  G.salon.last = { game: 'bac', who: won.length ? (G.teams ? best.map((i) => 'les ' + TEAMS[i].name).join(' et ') : won.map((p) => p.name).join(' et ')) + ((G.teams || won.length > 1) ? ' gagnent' : ' gagne') : '' };
   G.phase = 'podium'; G.board = false; G.boardAt = G.tally.n > 1 ? Date.now() + BOARD_MS : 0; sfx.win(); commit();
 }
 function commit() { G.savedAt = Date.now(); store.set(SAVE, G); draw(); push(); }
@@ -197,10 +210,7 @@ function tick() {
   // Page mise en veille (partage du lien, appel...) : on ne compte pas ce temps comme une absence des joueurs
   if (gap > 3000) for (const p of list()) if (p.seen) p.seen += gap;
   if (G.phase === 'podium' && G.boardAt && now >= G.boardAt) { G.boardAt = 0; G.board = true; draw(); }
-  if (G.phase === 'lobby') {
-    const gone = list().filter((p) => p.id !== G.owner && now - p.seen > 30000);
-    if (gone.length) { gone.forEach((p) => delete G.players[p.id]); draw(); soon(); }
-  } else if (G.phase === 'ready') {
+  if (G.phase === 'ready') {
     if (now >= G.nextAt) { begin('write'); sfx.reveal(); } else if (!local) spin(app.querySelector('[data-spin]'));
   } else if (TIMED.includes(G.phase)) {
     const left = dur() - (now - G.startedAt), here = alive();
@@ -227,6 +237,7 @@ function awards() {
   const fast = list().filter((p) => p.good >= 3).sort((a, b) => a.time / a.good - b.time / b.good)[0], good = by('good'), dup = by('dups'), thief = by('loot'), no = by('noes');
   if (fast && !free()) out.push(['Plus rapide', fast.name, Math.round(fast.time / fast.good / 1000) + ' s en moyenne']);
   if (good?.good) out.push(['Le plus original', good.name, plural(good.good, 'réponse valide', 'réponses valides')]);
+  if (G.teams) { const b = ranking(list())[0]; if (b) out.unshift(['Meilleur joueur', b.name, pts(b.score) + ' points']); }
   if (thief?.loot) out.push(['Pickpocket', thief.name, pts(thief.loot) + ' points volés']);
   if (dup?.dups) out.push(['Télépathe', dup.name, plural(dup.dups, 'doublon')]);
   if (no?.noes) out.push(['Le plus culotté', no.name, plural(no.noes, 'réponse refusée', 'réponses refusées')]);
@@ -241,49 +252,38 @@ const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); 
 function push() {
   const c = chef(), timed = TIMED.includes(G.phase), show = G.phase === 'reveal';
   const state = {
-    game: 'bac', mode: G.mode, phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, young: !!G.young, free: free(), paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
+    game: 'bac', mode: G.mode, owner: G.owner, code: G.code, teams: G.teams, tms: tms(), phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, young: !!G.young, free: free(), paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
     next: editable() ? G.next : [], themes: G.n >= 0 ? G.themes : [], letter: G.n >= 0 && G.phase !== 'ready' ? G.letter : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     rows: G.phase === 'check' ? rows().map(({ p, c: x }) => ({ id: p.id, w: x.w, st: x.st, by: thieves(p.id), u: x.st === 'ok' ? hint(x.w) : '', no: against(p.id), need: needed(others(p.id), sure(x.w)) })) : null,
     voters: alive().length,
     grid: show ? Object.fromEntries(Object.entries(G.grid).map(([id, a]) => [id, a.map(cell)])) : null,
-    aw: G.phase === 'podium' ? awards() : [], tot: ['lobby', 'podium'].includes(G.phase) && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
-    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, rank: p.rank, stole: !!p.stole, done: timed && acted(p), r: show && !!G.ready[p.id], rev: (G.phase === 'write' ? G.sheets : G.votes)[p.id]?.rev || 0 })),
+    aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
+    players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, rank: p.rank, team: p.team, stole: !!p.stole, done: timed && acted(p), r: show && !!G.ready[p.id], rev: (G.phase === 'write' ? G.sheets : G.votes)[p.id]?.rev || 0 })),
   };
   room.send('state', state);
   if (local) local.onState(state);
 }
 
 function onClick(e) {
-  const g = e.target.closest('[data-game]'); if (g) { unlock(); return swap(g.dataset.game); }
   const b = e.target.closest('[data-do]'); if (!b) return;
-  unlock();
-  if (b.dataset.do === 'next' && G.phase === 'lobby') document.documentElement.requestFullscreen?.().catch(() => {});
-  ctl(b.dataset.do, Number(b.dataset.i));
+  unlock(); ctl(b.dataset.do, Number(b.dataset.i));
 }
-const cycle = (l, v) => l[(l.indexOf(v) + 1) % l.length];
 function ctl(a, i, v) {
+  if (a === 'salon') return salon();
   if (a === 'board') { G.board = !G.board; G.boardAt = 0; draw(); }
   if (a === 'next') advance();
   if (a === 'pause') { G.paused = !G.paused; if (!G.paused) G.nextAt = Date.now() + 10000; }
-  if (a === 'rounds' && G.phase === 'lobby') G.rounds = cycle(ROUNDS, G.rounds);
-  if (a === 'secs' && G.phase === 'lobby') G.secs = cycle(SECS, G.secs);
-  if (a === 'level' && G.phase === 'lobby') { G.young = !G.young; store.set('qm-young', G.young); G.next = []; mix(); }
-  if (a === 'free' && G.phase === 'lobby' && G.young) { G.free = !G.free; store.set('qm-free', G.free); }
   if (a === 'mix' && editable()) mix();
   // Sans thème précisé, on en tire un autre au hasard
   if (a === 'theme' && editable() && Number.isInteger(i) && i >= 0 && i < NB) {
-    if (v && (!themesOf(G.young).includes(v) || G.next.includes(v))) return sound;
+    if (v && (!themesOf(G.young).includes(v) || G.next.includes(v))) return;
     G.next = G.next.map((t, j) => (j === i ? v || pickThemes(themesOf(G.young).filter((x) => !G.next.includes(x)), 1, seen(), shuffle)[0] : t));
   }
-  if (a === 'look') cycleLook();
-  if (a === 'sound') { sound = !sound; setSound(sound); }
   if (a !== 'next') { draw(); soon(); }
-  return sound;
 }
 
-const totalOf = (p) => (G.tally.n ? `<small>${pts(G.tally.p[p.id]?.pts || 0)} au total</small>` : '');
-const chip = (p, extra = '', cls = '') => `<div class="pl ${cls} ${Date.now() - p.seen < ALIVE_MS ? '' : 'off'}" style="--c:${p.color}">${creature(p.seed, p.color)}<div><b>${esc(p.name)}</b>${extra}</div></div>`;
+const chip = (p, extra = '', cls = '') => `<div class="pl ${cls} ${Date.now() - p.seen < ALIVE_MS ? '' : 'off'}" style="--c:${p.color}">${creature(p.seed, p.color)}<div><b>${dot(p, G.teams)}${esc(p.name)}</b>${extra}</div></div>`;
 function draw() {
   if (local) return;
   app.innerHTML = `<main class="tv ${G.phase}">${views[G.phase]()}${pass()}</main>${online ? '' : '<div class="net">Connexion en cours...</div>'}`;
@@ -293,41 +293,32 @@ function draw() {
 const round = () => `<span class="nw">Manche ${G.n + 1} sur ${G.rounds}</span>`;
 const pass = () => (free() && TIMED.includes(G.phase) ? '<button class="pass" data-do="next">Continuer sans attendre</button>' : '');
 const timer = () => free() ? '' : `<div class="time"><span>Temps</span><div class="bar">${'<i></i>'.repeat(20)}</div><span class="sec" data-left></span></div>`;
-const doers = (t) => { const ps = list(); return `<div class="row" style="--k:${ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : 6}">${ps.map((p) => chip(p, `<small>${t(p)}</small>`, acted(p) ? 'done' : '')).join('')}</div>`; };
+const doers = (t) => { const ps = list(); return `<div class="row" style="--k:${ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : Math.max(4, ps.length)}">${ps.map((p) => chip(p, `<small>${t(p)}</small>`, acted(p) ? 'done' : '')).join('')}</div>`; };
 const draws = () => `<div class="dr">${G.next.map((t, i) => `<button data-do="theme" data-i="${i}">${esc(t)}</button>`).join('')}<button class="mx" data-do="mix">Tirer 5 autres</button></div>`;
 const views = {
-  lobby() {
-    const ps = list();
-    return `<div class="lob"><div class="qr">${qrSvg(G.code)}<p>ou le code <b>${G.code}</b></p></div>
-      <div class="lobr"><h1>${skull()}<span>Petit bac de la muerte</span></h1><div class="scan"><p class="big">Scanne le QR code pour jouer</p>${gameTabs('bac', 'data-game')}</div>
-      <p class="cy">${ps.length ? plural(ps.length, 'joueur') + (ps.length > 1 ? ' connectés' : ' connecté') : 'On attend les joueurs...'}</p>
-      <div class="pls">${ps.map((p) => chip(p, totalOf(p))).join('')}</div></div></div>
-      <div><p class="cy lb">Thèmes de la première manche, touche pour en changer</p>${draws()}</div>
-      <footer><div class="opt2"><button data-do="level">${levelLabel(G.young)}</button><button data-do="rounds">${G.rounds} manches</button>${G.young ? `<button data-do="free">${freeLabel(G.free)}</button>` : ''}${free() ? '' : `<button data-do="secs">${G.secs} secondes</button>`}<button data-do="sound">Son ${sound ? 'activé' : 'coupé'}</button><button data-do="look">${themeLabel()}</button></div><button class="go" data-do="next" ${ps.length ? '' : 'disabled'}>Lancer</button></footer>`;
-  },
-  ready: () => `<header><span class="cy">La lettre arrive...</span>${round()}</header><div class="play"><div class="let" data-spin>?</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div><p class="big cen">Téléphones en main</p>`,
-  write: () => `<header><span class="cy">Un mot par thème, qui commence par ${G.letter}</span>${round()}</header>${timer()}<div class="play"><div class="let">${G.letter}</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div>${doers((p) => (acted(p) ? 'Terminé' : `${filled(p)} sur ${NB}`))}`,
+  ready: () => `<header><span class="cy">La lettre arrive...</span>${teamPills(G.teams, tms())}${round()}</header><div class="play"><div class="let" data-spin>?</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div><p class="big cen">Téléphones en main</p>`,
+  write: () => `<header><span class="cy">Un mot par thème, qui commence par ${G.letter}</span>${teamPills(G.teams, tms())}${round()}</header>${timer()}<div class="play"><div class="let">${G.letter}</div><ol>${G.themes.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div>${doers((p) => (acted(p) ? 'Terminé' : `${filled(p)} sur ${NB}`))}`,
   check() {
     const r = rows();
-    return `<header><span class="cy">Vérification, thème ${G.k + 1} sur ${NB}</span>${round()}</header>${timer()}<h1 class="ckh"><b>${G.letter}</b><span>${esc(G.themes[G.k])}</span></h1>
+    return `<header><span class="cy">Vérification, thème ${G.k + 1} sur ${NB}</span>${teamPills(G.teams, tms())}${round()}</header>${timer()}<h1 class="ckh"><b>${G.letter}</b><span>${esc(G.themes[G.k])}</span></h1>
       <div class="ck ${r.length > 5 ? 'two' : ''} ${r.length > 10 ? 'many' : ''}">${r.map(({ p, c }) => { const no = against(p.id), out = c.st === 'ok' && refused(no, others(p.id), sure(c.w)); return `<div class="${c.st === 'ok' && !no ? 'h-' + hint(c.w) + ' ' : ''}s-${out ? 'no' : c.st}">${creature(p.seed, p.color)}<p><small>${esc(p.name)}${thieves(p.id) ? `, <span class="by">visé par ${esc(thieves(p.id))}</span>` : ''}</small><b>${esc(c.w) || '...'}</b></p><span>${c.st !== 'ok' ? STATUS[c.st] : out ? 'Refusée' : no ? `${no} refus sur ${needed(others(p.id), sure(c.w))}` : HINT[hint(c.w)]}</span></div>`; }).join('')}</div>
       <p class="cen">${G.len === QUICK_MS ? 'Rien à voter ici' : `Pas valable ? Refusez-la. Il faut ${needRule(alive().length - 1)}. <span class="cy nw">${alive().filter(acted).length} sur ${alive().length} ont validé</span>`}</p>`;
   },
   reveal() {
     const ps = ranking(list());
-    return `<header><span class="cy">Résultats, lettre ${G.letter}</span>${round()}</header>
-      <table class="gr ${ps.length > 8 ? 'many' : ''}"><thead><tr><th></th>${G.themes.map((t) => `<th>${esc(t)}</th>`).join('')}<th></th><th></th></tr></thead><tbody>${ps.map((p) => `<tr><td class="nm"><div>${creature(p.seed, p.color)}<b>${esc(p.name)}</b></div></td>${(G.grid[p.id] || Array(NB).fill({ w: '', st: 'empty' })).map((c) => `<td class="s-${c.st}">${esc(c.w) || '...'}</td>`).join('')}<td class="gn ${p.gain ? 'plus' : ''}">${p.gain ? '+' + pts(p.gain) : 0}</td><td class="sc">${pts(p.score)}</td></tr>`).join('')}</tbody></table>
+    return `<header><span class="cy">Résultats, lettre ${G.letter}</span>${teamPills(G.teams, tms())}${round()}</header>
+      <table class="gr ${ps.length > 8 ? 'many' : ''}"><thead><tr><th></th>${G.themes.map((t) => `<th>${esc(t)}</th>`).join('')}<th></th><th></th></tr></thead><tbody>${ps.map((p) => `<tr><td class="nm"><div>${creature(p.seed, p.color)}<b>${dot(p, G.teams)}${esc(p.name)}</b></div></td>${(G.grid[p.id] || Array(NB).fill({ w: '', st: 'empty' })).map((c) => `<td class="s-${c.st}">${esc(c.w) || '...'}</td>`).join('')}<td class="gn ${p.gain ? 'plus' : ''}">${p.gain ? '+' + pts(p.gain) : 0}</td><td class="sc">${pts(p.score)}</td></tr>`).join('')}</tbody></table>
       ${last() ? '' : `<div><p class="cy lb">Thèmes de la prochaine manche, touche pour en changer</p>${draws()}</div>`}
-      <footer>${free() ? '' : `<button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button>`}<div class="nx"><p><span>${free() ? 'Suite quand tout le monde est prêt' : G.paused ? 'En pause' : `${last() ? 'Podium' : 'Manche suivante'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p>${free() ? '' : `<div class="nb"><i></i></div>`}</div><button class="go" data-do="next">${last() ? 'Podium' : 'Suivante'}</button></footer>`;
+      <footer>${free() ? '' : `<button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button>`}<div class="nx"><p><span>${free() ? `${esc(chef()?.name || '')} passe à la suite` : G.paused ? 'En pause' : `${last() ? 'Podium' : 'Manche suivante'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p>${free() ? '' : `<div class="nb"><i></i></div>`}</div><button class="go" data-do="next">${last() ? 'Podium' : 'Suivante'}</button></footer>`;
   },
   podium() {
-    if (G.board) return `${totalScreen(G.tally)}<footer><button data-do="board">Voir le podium</button><button data-game="${otherGame('bac')}">Jouer au ${GAMES[otherGame('bac')].toLowerCase()}</button><button class="go" data-do="next">On rejoue</button></footer>`;
-    const ps = ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
+    if (G.board) return `${totalScreen(G.tally)}<footer><button data-do="board">Voir le podium</button><button data-do="salon">Retour au salon</button><button class="go" data-do="next">On rejoue</button></footer>`;
+    const ps = G.teams ? tms().map((t) => ({ ...t, name: 'Les ' + TEAMS[t.i].name, color: TEAMS[t.i].color, seed: t.i * 11 + 3 })) : ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
     const col = (p) => (p ? `<div class="st" style="--c:${p.color};--h:${h[Math.min(p.rank, 3) - 1]}rem">${creature(p.seed, p.color)}<b>${esc(p.name)}</b><small>${pts(p.score)}</small><div>${p.rank}</div></div>` : '<div class="st"></div>');
     return `<div class="pod"><div class="sts">${col(ps[1])}${col(ps[0])}${col(ps[2])}</div><div class="podr">
-      <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + ' gagne !'}</h1>
+      <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + (G.teams ? ' gagnent !' : ' gagne !')}</h1>
       <div class="rest">${ps.slice(3).map((p) => `<p><span>${p.rank}. ${esc(p.name)}</span><span>${pts(p.score)}</span></p>`).join('')}</div>
       <div class="aw">${awards().map(([t, n, v]) => `<p>${t} : <b>${esc(n)}</b>, ${v}</p>`).join('')}</div>
-      ${G.tally.n > 1 ? '<button data-do="board">Total du salon</button>' : ''}      <button data-game="${otherGame('bac')}">Jouer au ${GAMES[otherGame('bac')].toLowerCase()}</button><button class="go" data-do="next">On rejoue</button></div></div>`;
+      ${G.tally.n > 1 ? '<button data-do="board">Classement de la soirée</button>' : ''}      <button data-do="salon">Retour au salon</button><button class="go" data-do="next">On rejoue</button></div></div>`;
   },
 };

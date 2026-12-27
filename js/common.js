@@ -4,9 +4,6 @@ export const pts = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 export const LETTERS = ['A', 'B', 'C', 'D'];
 export const LEVELS = ['', 'Facile', 'Moyen', 'Difficile'];
 export const COLORS = ['#ffffff', '#ffb02e', '#3fd6c8', '#ff8ac6', '#a9dd5c', '#ff8f6b', '#c7a6ff', '#7cc4ff', '#ffe066', '#ff6f7d', '#8fe3b0', '#e8b7ff', '#ffc9a3', '#b5ecff', '#d9c08c', '#c3c9e6'];
-// Réglage commun aux deux jeux, retenu sur l'appareil qui tient la partie
-export const levelLabel = (young) => `Niveau : ${young ? '8-20 ans' : 'adultes'}`;
-export const freeLabel = (free) => `Chrono : ${free ? 'non' : 'oui'}`;
 export const FREE_PTS = 500; // sans chrono, une bonne réponse vaut toujours pareil
 export const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },

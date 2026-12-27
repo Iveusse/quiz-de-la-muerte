@@ -28,7 +28,6 @@
 .scan { display: flex; align-items: center; justify-content: space-between; gap: 2rem; } .tv .scan .big { margin: 0; }
 .lk { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .lk span { flex: 1 1 100%; font-size: 18px; } .lk span b { color: var(--hl); }
 .lk button, .ph .lk button { width: 44px; height: 44px; min-height: 0; flex: none; padding: 5px; border-radius: 50%; background: none; } .lk i { display: block; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--mut); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); } .lk button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--fg); }
-.podr [data-game] { margin-top: auto; } .podr [data-game] + .go { margin-top: 0; }
 
 /* Scanner de QR code */
 .cam { position: fixed; inset: 0; z-index: 5; background: #000; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 14px; padding: 20px 20px max(26px, env(safe-area-inset-bottom)); }
@@ -50,7 +49,6 @@
 .nb1 { background: var(--panel); border-radius: 16px; padding: 14px 18px; display: grid; gap: 4px; } .nb1 strong { font-size: 52px; line-height: 1; color: var(--hl); } .nb1 b { font-size: 21px; margin-bottom: 6px; } .nb1 div { display: flex; justify-content: space-between; }
 
 /* Signaler un problème ou proposer une idée */
-.rtab { display: none; } body.phone .rtab { display: block; position: fixed; right: 0; top: 46%; z-index: 2; writing-mode: vertical-rl; width: 20px; height: 92px; padding: 0; border-radius: 8px 0 0 8px; font-size: 14px; line-height: 20px; color: var(--mut); }
 .rep { position: fixed; inset: 0; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr); align-items: safe center; justify-items: center; padding: 16px; background: rgb(0 0 0 / .6); overflow: auto; font-size: 19px; line-height: 1.35; }
 .rep form { width: 100%; max-width: 460px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--bg); border: 3px solid var(--dim); border-radius: 22px; padding: 20px; } .rep h2 { font-family: Ribeye, Nunito, serif; font-weight: 400; font-size: 28px; line-height: 1.15; color: var(--hl); }
 .rep textarea, .rep input[type=email] { width: 100%; font: inherit; color: inherit; background: var(--panel); border: 3px solid var(--cy); border-radius: 14px; padding: 12px 14px; resize: vertical; } .rep textarea::placeholder, .rep input::placeholder { color: var(--mut); } .rep textarea:focus-visible, .rep input[type=email]:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }

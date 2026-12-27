@@ -65,8 +65,3 @@ export function openReport() {
     } catch { send.disabled = false; send.textContent = 'Réessayer'; err.textContent = "L'envoi n'est pas passé. Ton texte est gardé, vérifie la connexion."; }
   };
 }
-// Petit onglet sur le bord de l'écran, présent dans tous les écrans du téléphone
-export function reportTab() {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'rtab'; b.textContent = 'Un souci ?';
-  b.setAttribute('aria-label', 'Signaler un problème ou proposer une idée'); b.onclick = openReport; document.body.append(b);
-}

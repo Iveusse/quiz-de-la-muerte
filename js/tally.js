@@ -16,10 +16,8 @@ export function totals(t) {
 }
 const wins = (n) => (n ? `${n} victoire${n > 1 ? 's' : ''}` : '');
 const line = (p, me, short) => `<div class="${p.id === me ? 'meu' : ''}"><span>${p.rank}</span>${creature(p.seed, p.color)}<b>${esc(p.name)}</b><small>${short && p.wins ? p.wins + ' vict.' : wins(p.wins)}</small><strong>${pts(p.pts)}</strong></div>`;
-const title = (n) => `Total du salon, ${n} parties`;
+const title = (n) => `Classement de la soirée, ${n} partie${n > 1 ? 's' : ''}`;
 // Télé : écran entier, après le podium
 export const totalScreen = (t) => { const l = totals(t); return `<h1>${title(t.n)}</h1><div class="tot ${l.length > 8 ? 'two' : ''}">${l.map((p) => line(p)).join('')}</div>`; };
-// Téléphone : liste sous le résultat, à partir de la deuxième partie
-export const totalList = (tot, me) => (tot?.n > 1 ? `<div class="tl"><p class="cy">${title(tot.n)}</p><div class="tot">${tot.l.map((p) => line(p, me, true)).join('')}</div></div>` : '');
-// Salon : rappel du total entre deux parties
-export const totalNote = (tot, me) => { const p = tot?.n && tot.l.find((x) => x.id === me); return p ? `<p class="cen tn">Total du salon : <b class="ye">${pts(p.pts)} points</b>, ${p.rank === 1 ? 'tu es en tête' : `tu es ${p.rank}e`}</p>` : ''; };
+// Téléphone : liste sous le résultat de la partie et dans le salon
+export const totalList = (tot, me, min = 2) => (tot?.n >= min ? `<div class="tl"><p class="cy">${title(tot.n)}</p><div class="tot">${tot.l.map((p) => line(p, me, true)).join('')}</div></div>` : '');
