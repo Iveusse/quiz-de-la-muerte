@@ -38,7 +38,7 @@ const top = '<header class="hb"><button type="button" class="tx" id="ru">Règles
 function home() {
   const saved = Object.entries(MODS).map(([k, m]) => [k, m.savedGame()]).filter((x) => x[1]).sort((a, b) => b[1].savedAt - a[1].savedAt)[0];
   dress('quiz'); document.body.className = 'home';
-  app.innerHTML = `<main class="ph start">${top}<div class="sp"></div><div class="hero">${skull()}<h1>Jeux de <span>la muerte</span></h1></div><p>Des jeux à plusieurs, chacun sur son téléphone</p><div class="sp"></div>
+  app.innerHTML = `<main class="ph start">${top}<div class="sp"></div><div class="hero">${skull()}<h1>Jeux de <span>la muerte</span></h1></div><p>À plusieurs, chacun sur son téléphone</p><div class="sp"></div>
     <div class="gm" role="group" aria-label="Cet écran est"><button type="button" data-tvm="" aria-pressed="${!tv}">Je joue ici</button><button type="button" data-tvm="1" aria-pressed="${tv}">Cet écran est la télé</button></div>
     <button class="go" id="new">Ouvrir un salon</button><button id="join">Rejoindre un salon</button>${saved ? `<button id="old">Reprendre le salon ${saved[1].code}</button>` : ''}</main>`;
   tools();

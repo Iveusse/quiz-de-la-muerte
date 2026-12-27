@@ -33,8 +33,9 @@ function loteria(t, { a, b, eye, front, hat, crown }, hero) {
 ${[ring(100, 58, 6, 9, 5, 8, a), `<path d="${HEART}" ${at(100, 60, 1.6)} fill="${a}"/>`, `<path d="${GEM}" ${at(100, 58, 1.4)} fill="${a}"/>`][front]}<g fill="${ink}"><circle cx="78" cy="54" r="4"/><circle cx="122" cy="54" r="4"/><circle cx="67" cy="62" r="3"/><circle cx="133" cy="62" r="3"/></g>${hat === 3 && !crown ? `<path d="${TASH}" fill="${ink}" stroke="${t}" stroke-width="3"/>` : ''}${top}`;
 }
 function neon(t, { a, b, eye, front, hat, crown }, hero) {
-  // Pas de flou SVG : un trait large et transparent fait la lueur, bien plus léger pour les téléphones
-  const tube = (d, c, w = 5, tr = '') => `<g ${tr} fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${c}" stroke-width="${n1(w * 3.4)}" opacity=".13"/><path d="${d}" stroke="${c}" stroke-width="${n1(w * 2)}" opacity=".25"/><path d="${d}" stroke="${c}" stroke-width="${w}"/><path d="${d}" stroke="#fff" stroke-width="${n1(w * .36)}" opacity=".85"/></g>`;
+  // Petites têtes : un trait large et transparent fait la lueur, sans flou, bien plus léger. Grandes têtes : lueur dans skins.css
+  const glow = (d, c, w) => (hero ? '' : `<path d="${d}" stroke="${c}" stroke-width="${n1(w * 3.4)}" opacity=".13"/><path d="${d}" stroke="${c}" stroke-width="${n1(w * 2)}" opacity=".25"/>`);
+  const tube = (d, c, w = 5, tr = '') => `<g ${tr} fill="none" stroke-linecap="round" stroke-linejoin="round">${glow(d, c, w)}<path d="${d}" stroke="${c}" stroke-width="${w}"/><path d="${d}" stroke="#fff" stroke-width="${n1(w * .36)}" opacity=".85"/></g>`;
   const petal = (r) => `M0 0C${n1(r * .5)} ${n1(-r * .35)} ${n1(r * .42)} ${-r} 0 ${-r}C${n1(-r * .42)} ${-r} ${n1(-r * .5)} ${n1(-r * .35)} 0 0`;
   const bloom = (x, y, r, c, n = 6) => Array.from({ length: n }, (_, i) => tube(petal(r), c, 3.6, at(x, y, 1, (360 * i) / n))).join('');
   const inner = (x) => [bloom(x, 102, 13, b, 5), tube(`M${x - 8} 102a8 8 0 1 1 16 0a8 8 0 1 1-16 0`, b, 4), tube(HEART, b, 3, at(x, 103, 1.2)), tube(GEM, b, 3, at(x, 102, 1.1))][eye];
