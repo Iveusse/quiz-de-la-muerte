@@ -2,7 +2,8 @@ import { $, skull, store, applyTheme } from './common.js';
 import { stopAll, nav } from './life.js';
 import { countVisit, showStats } from './stats.js';
 import { openReport } from './report.js';
-import { showRules, looks } from './menu.js';
+import { showRules, looks, coffee } from './menu.js';
+import { COFFEE } from './config.js';
 import { scan } from './scan.js';
 import { joinTv } from './salon/tv.js';
 import * as salonHost from './salon/host.js';
@@ -34,7 +35,7 @@ const join = (c) => { history.replaceState(null, '', '?p=' + c); open('salon', (
 
 // Grand écran sans tactile : sans doute la télé ou l'ordinateur branché dessus
 let tv = innerWidth >= 960 && !navigator.maxTouchPoints;
-const top = '<header class="hb"><button type="button" class="tx" id="ru">Règles</button><button type="button" class="tx" id="lk">Style</button><button type="button" class="tx" id="rp">Un souci ?</button></header>';
+const top = '<header class="hb' + (COFFEE ? ' c4' : '') + '"><button type="button" class="tx" id="ru">Règles</button><button type="button" class="tx" id="lk">Style</button><button type="button" class="tx" id="rp">Un souci ?</button>' + (COFFEE ? '<button type="button" class="tx" id="cf">Un café ?</button>' : '') + '</header>';
 function home() {
   const saved = Object.entries(MODS).map(([k, m]) => [k, m.savedGame()]).filter((x) => x[1]).sort((a, b) => b[1].savedAt - a[1].savedAt)[0];
   dress('quiz'); document.body.className = 'home';
@@ -47,7 +48,7 @@ function home() {
   $('#join').onclick = joinPage;
   if (saved) $('#old').onclick = () => open(saved[0], (m) => (saved[1].mode === 'table' ? m.startTable : m.startHost)(app, true));
 }
-const tools = () => { $('#ru').onclick = () => showRules(); $('#lk').onclick = () => looks(true); $('#rp').onclick = openReport; };
+const tools = () => { $('#ru').onclick = () => showRules(); $('#lk').onclick = () => looks(true); $('#rp').onclick = openReport; if (COFFEE) $('#cf').onclick = coffee; };
 function joinPage() {
   app.innerHTML = `<main class="ph start">${top}<div class="sp"></div><h1>${tv ? 'Brancher la télé' : 'Rejoindre un salon'}</h1>${tv ? '<p>Tape le code du salon ouvert sur le téléphone. Cet écran prend le relais.</p>' : '<button class="go" id="sc">Scanner le QR code</button>'}
     <form><label for="cd">${tv ? 'Code du salon' : 'Ou le code à 4 chiffres'}</label><div><input id="cd" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" placeholder="4887"><button ${tv ? 'class="go"' : ''}>Entrer</button></div></form><div class="sp"></div><button id="bk">Retour</button></main>`;

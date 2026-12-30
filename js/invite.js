@@ -1,5 +1,7 @@
 import qrcode from '../vendor/qrcode.js';
-export const inviteUrl = (code) => location.origin + location.pathname + '?p=' + code;
+// compat.html est la version pour vieux navigateurs : on invite toujours sur la page normale, qui y renvoie si besoin
+export const siteUrl = () => location.origin + location.pathname.replace(/(index|compat)\.html$/, '');
+export const inviteUrl = (code) => siteUrl() + '?p=' + code;
 export function qrSvg(code) {
   const qr = qrcode(0, 'M'); qr.addData(inviteUrl(code)); qr.make();
   const n = qr.getModuleCount(); let d = '';

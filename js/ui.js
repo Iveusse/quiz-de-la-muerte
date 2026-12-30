@@ -10,7 +10,7 @@ export const dot = (p, teams) => (teams && TEAMS[p.team] ? `<i class="dot" style
 const mult = (t) => (t.mult > 1 ? `<small>x${t.mult.toFixed(1).replace('.', ',').replace(',0', '')}</small>` : '');
 export const teamBoard = (teams, tms) => (teams ? `<div class="tms">${tms.map((t) => `<div style="--c:${TEAMS[t.i].color}"><span>${t.rank}</span><b>${TEAMS[t.i].name}</b>${mult(t)}<strong>${pts(t.score)}</strong></div>`).join('')}</div>` : '');
 export const teamPills = (teams, tms) => (teams ? `<span class="tp">${tms.map((t) => `<i style="--c:${TEAMS[t.i].color}">${TEAMS[t.i].name} <b>${pts(t.score)}</b></i>`).join('')}</span>` : '');
-export const teamEnd = (tms, team) => { const w = tms.filter((t) => t.rank === 1); return w.length > 1 ? 'Égalité !' : w[0].i === team ? 'Ton équipe gagne !' : `Les ${TEAMS[w[0].i].name} gagnent !`; };
+export const teamEnd = (tms, team) => { const w = tms.filter((t) => t.rank === 1); return w.length > 1 ? 'Égalité\u00a0!' : w[0].i === team ? 'Ton équipe gagne\u00a0!' : `Les ${TEAMS[w[0].i].name} gagnent\u00a0!`; };
 export const face = (p, cls = '') => `<span class="fc ${cls}">${creature(p.seed, p.color)}<b>${esc(p.name)}</b></span>`;
 // Bas d'écran entre deux étapes : celui qui commande passe à la suite, les autres se disent prêts
 export const foot = (S, p, boss, label) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p>${S.free ? '' : '<div class="nb"><i></i></div>'}

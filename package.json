@@ -1,1 +1,1 @@
-{ "name": "quiz-de-la-muerte", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{ "name": "quiz-de-la-muerte", "private": true, "type": "module", "scripts": { "test": "node --test", "compat": "node tools/compat.mjs" }, "devDependencies": { "esbuild": "*", "postcss": "*", "postcss-selector-parser": "*" } }

@@ -68,6 +68,8 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères), réglé dans `js/config.js`.
 - Réseau (`js/net.js`, `js/pace.js`) : Supabase Realtime, offre gratuite (100 messages par seconde, 200 appareils, 2 millions de messages par mois, un message compté par appareil qui reçoit). Chaque joueur parle à l'hôte sur une ligne directe, avec repli sur le canal commun. L'hôte regroupe ses envois. Mesuré en simulation : environ 6 messages par seconde à 8 joueurs, 14 à 16 joueurs avec télé.
+- Vieux navigateurs (Samsung The Frame 2020 = Chrome 69, télés d'avant 2024, vieux téléphones) : `index.html` les renvoie vers `compat.html`, une copie traduite dans `compat/`. Elle est fabriquée par `npm run compat` (`npm install` la première fois). **À relancer après chaque changement**, sinon `npm test` échoue.
+- Lien « Offrez-moi un café » : mettre l'adresse dans `COFFEE` (`js/config.js`), puis `npm run compat`. Vide, il n'apparaît pas.
 - Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.

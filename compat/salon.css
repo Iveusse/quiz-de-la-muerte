@@ -1,0 +1,47 @@
+/* Salon, barre du haut, menu et réglages : communs à tous les jeux, chargé après la feuille du jeu. */
+.ib { flex: none; display: grid; place-items: center; } .ph .ib, .mn .ib { width: 48px; height: 48px; min-height: 48px; padding: 0; background: none; border-radius: 14px; } .ib svg { width: 28px; height: 28px; }
+.ph .hb { display: grid; grid-template-columns: minmax(48px, auto) minmax(0, 1fr) minmax(48px, auto); align-items: center; gap: 8px; margin: -6px -10px 0; font-weight: 700; } .hb > b { text-align: center; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hb > span { text-align: right; padding-right: 10px; color: var(--hl); font-size: 20px; }
+.ph .hd .ib { margin: 0 -8px 0 -10px; width: 44px; }
+.mut { color: var(--mut); font-size: 17px; } .ph h2, .mn h2 { font-size: 21px; line-height: 1.2; }
+
+/* Accueil */
+.ph.start { padding-top: 66px; } .start .hb { margin: 0; display: flex; justify-content: center; } .ph .tx { min-height: 44px; padding: 4px 12px; font-size: 17px; background: none; text-decoration: underline; text-underline-offset: 4px; } .ph.start > .go { min-height: 68px; font-size: 22px; } .ph.start > button { flex: none; } .start .gm { margin-bottom: 6px; } .ph .start .gm button, .ph.start .gm button { font-size: 17px; padding: 6px; }
+.ph.start #sc { margin-bottom: 8px; }
+
+/* Salon */
+.ph.sal { gap: 16px; } .me1 { display: grid; justify-items: center; gap: 8px; text-align: center; } .me1 .crea { width: 112px; height: 122px; }
+.inv1 { display: flex; gap: 14px; align-items: center; } .inv1 .qrp svg { width: 116px; margin: 0; } .inv1 > div:last-child { flex: 1; min-width: 0; display: grid; gap: 8px; } .ph .inv1 button { min-height: 50px; font-size: 18px; padding: 6px 10px; }
+.fc { padding: 4px 8px; border-radius: 12px; } .fc.off { opacity: .4; } .t0 { --c: #ffb02e; } .t1 { --c: #3fd6c8; } .t2 { --c: #ff8ac6; } .t3 { --c: #a9dd5c; } .fc[data-h~="7"] { background: var(--c); color: var(--ink); }
+.gs { display: grid; gap: 10px; } .ph .gs button { display: grid; gap: 1px; text-align: left; padding: 11px 16px; border-radius: 16px; border: 3px solid transparent; font-weight: 400; } .gs b { font-size: 21px; line-height: 1.25; } .gs span { font-size: 17px; } .ph .gs button[aria-pressed=true] { border-color: var(--hl); }
+.cmd, .ph .ft { position: sticky; bottom: 0; z-index: 1; display: grid; gap: 10px; background: var(--panel); border-radius: 22px 22px 0 0; margin: 0 -20px calc(-1 * var(--m2)); padding: 14px 20px var(--m12); } .cmd .set button { flex: 1 1 auto; padding: 8px 10px; white-space: nowrap; } .ph .cmd > .go { min-height: 64px; font-size: 21px; } .cmd .cen { font-size: 19px; }
+.ph .ft .go { min-height: 60px; } .ph .ft [data-pause] { flex: 1 1 0; min-height: 60px; } .ph .ft [data-pause] + .go { flex: 2 1 0; font-size: 20px; } .ft .nxl { gap: 12px; }
+.tm1 { display: flex; justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: var(--c); } .tm1[data-in] { color: var(--ink); }
+.ask { display: grid; gap: 10px; border: 3px solid var(--hl); border-radius: 16px; padding: 12px; } .ev1 { display: grid; gap: 8px; }
+.card { display: grid; gap: 10px; background: var(--panel); border-radius: 16px; padding: 14px 16px; } .ph .card button { min-height: 46px; font-size: 18px; }
+.sg { display: grid; gap: 6px; } .sg p { font-weight: 700; } .ph .sg .gm button { min-width: 0; min-height: 48px; padding: 6px 2px; font-size: 18px; }
+.nt { display: grid; gap: 8px; } .nt p { font-weight: 700; } .ph.sal .nt select { font: inherit; font-weight: 700; color: var(--fg); background: var(--dim); border: 0; border-radius: 14px; min-height: 50px; padding: 0 14px; width: 100%; }
+.tc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .tc section { display: grid; align-content: start; gap: 8px; background: var(--c); color: var(--ink); border-radius: 16px; padding: 12px; min-width: 0; } .tc h2 { font-size: 19px; }
+.ph .mb { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 50px; padding: 4px 10px; border-radius: 14px; background: #fff; color: #1d0a29; font-size: 18px; font-weight: 700; text-align: left; } .ppl .mb { box-shadow: inset 0 0 0 2px var(--dim); } .mb .crea { width: 32px; height: 35px; } .mb span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mb small { display: block; font-size: 15px; } .mb > .crea > path:first-child { stroke-width: 2.2; } .ph .mb[aria-pressed=true] { outline: 4px solid var(--ink); }
+.ph .jn { min-height: 48px; font-size: 18px; padding: 4px; background: none; border: 3px dashed var(--ink); color: var(--ink); } .ph.teams .ppl { align-items: center; }
+
+/* Menu et fenêtres */
+.mn { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; background: var(--bg); color: var(--fg); overflow: auto; font-size: 19px; line-height: 1.4; } .mnb { min-height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding: var(--m1) 20px var(--m2); }
+.mn header { display: flex; justify-content: space-between; align-items: center; margin-right: -10px; } .mn header h2 { font-family: var(--head); font-weight: 400; font-size: 30px; color: var(--hl); } .mn h3 { font-size: 22px; color: var(--hl); margin-top: 8px; }
+.mn button { min-height: 56px; padding: 8px 18px; font-size: 20px; flex: none; } .ml { display: grid; gap: 10px; } .mn .qt1 { background: none; box-shadow: inset 0 0 0 3px var(--dim); } .mn form { display: grid; gap: 14px; } .mn .sp { flex: 1; }
+.mn dl { display: grid; gap: 2px; } .mn dt { font-weight: 700; margin-top: 8px; } .mn dd { margin: 0; color: var(--mut); } .mn .qrp svg { display: block; width: var(--m13); margin: 0 auto; background: #fff; border-radius: 14px; }
+.mn input { width: 100%; height: 60px; padding: 0 16px; font: inherit; font-size: 22px; color: inherit; background: var(--panel); border: 3px solid var(--cy); border-radius: 14px; } .mn .face { display: flex; align-items: center; gap: 18px; } .mn .face .crea { width: 104px; height: 114px; } .mn .face button { flex: 1; }
+.mn .tg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mn .tg button { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; } .mn .tg .crea { width: 34px; height: 37px; } .mn .tg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stp { padding-left: 1.3em; display: grid; gap: 12px; } .stp b { display: block; word-break: break-word; overflow-wrap: break-word; color: var(--hl); } .stp strong { font-size: 30px; color: var(--hl); }
+.ph.join .face { display: flex; align-items: center; gap: 18px; }
+
+/* Équipes du quiz et du petit bac */
+.dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; margin-right: .35em; }
+.tms { display: grid; gap: 6px; } .tms > div { display: flex; align-items: center; gap: 10px; background: var(--c); color: var(--ink); border-radius: 12px; padding: 8px 14px; line-height: 1.1; } .tms strong { margin-left: auto; font-size: 22px; } .tms small { font-size: 17px; }
+
+/* Télé */
+.tv .tp { display: flex; gap: 1rem; font-size: 2.2rem; white-space: nowrap; } .tp i { font-style: normal; background: var(--c); color: var(--ink); border-radius: 1rem; padding: .2rem 1.2rem; }
+.tv.sal { padding-top: 9rem; }  .tv.sal h1 { font-family: var(--head); font-weight: 400; font-size: 5rem; color: var(--hl); } .tv.sal header b { font-size: 3.6rem; } .tv.sal h2 { font-size: 3rem; line-height: 1.1; }
+.sl { flex: 1; min-height: 0; display: flex; align-items: center; gap: 5rem; } .tv.sal .qr svg { width: 34rem; } .slr { flex: 1; min-width: 0; display: grid; gap: 1.8rem; } .tvf { justify-content: flex-start !important; gap: 1.2rem !important; } .tv .tvf button { font-size: 2.2rem; padding: .7rem 1.8rem; }
+.tcs { display: grid; grid-template-columns: 1fr; gap: 1.4rem; } .tcs[data-h~="8"], .tcs[data-h~="9"][data-h~="9"]:not(zz) { grid-template-columns: 1fr 1fr; } .tcs section { background: var(--c); color: var(--ink); border-radius: 1.8rem; padding: 1.2rem 2rem; min-width: 0; } .tcs section > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem 1.4rem; margin-top: .8rem; } .tcs[data-h~="8"] section > div, .tcs[data-h~="9"][data-h~="9"]:not(zz) section > div { grid-template-columns: 1fr 1fr; } .tcs .pl small { color: inherit; } .tcs .pl .crea { width: 4.6rem; height: 5rem; }
+.tv.sal .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; text-align: center; } .tv.sal .mid .skull { width: 16rem; height: 17.4rem; }
+

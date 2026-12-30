@@ -1,7 +1,7 @@
 import { calavera } from './calavera.js';
 export const $ = (s, r = document) => r.querySelector(s);
 // Et une espace insécable avant ? ! : ; et », pour ne jamais les laisser seuls à la ligne
-export const esc = (s) => String(s).replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const esc = (s) => String(s).replace(/ (?=[?!:;»])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const pts = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 export const LETTERS = ['A', 'B', 'C', 'D'];
 export const LEVELS = ['', 'Facile', 'Moyen', 'Difficile'];

@@ -110,3 +110,4 @@ input, .ph input, .mn input, .rep textarea, .rep input[type=email] { color: var(
 /* Couleurs des quatre réponses */
 .o0 { --o: #ff7ab8; } .o1 { --o: #34d8c9; } .o2 { --o: #ffb92b; } .o3 { --o: #a8df45; } .pa .yes { --o: #a8df45; background-color: #a8df45; } .pa .no { --o: #ff7d8c; background-color: #ff7d8c; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .petals { display: none; } }
+.ph.start .hb .tx { white-space: nowrap; } .ph.start .hb.c4 .tx { font-size: 16px; padding: 4px 7px; }

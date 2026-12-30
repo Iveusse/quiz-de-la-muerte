@@ -368,7 +368,7 @@ const views = {
     const ps = G.teams ? tms().map((t) => ({ ...t, team: t.i, name: 'Les ' + TEAMS[t.i].name, color: TEAMS[t.i].color, seed: t.i * 11 + 3 })) : ranking(list()), top = ps.filter((p) => p.rank === 1), h = [38, 28, 19];
     const col = (p, i) => (p ? `<div class="st" style="--c:${p.color};--h:${h[Math.min(p.rank, 3) - 1]}rem">${creature(p.seed, p.color, p.rank === 1)}<b>${esc(p.name)}</b><small>${pts(p.score)}</small><div>${p.rank}</div></div>` : '<div class="st"></div>');
     return `${petals()}<div class="pod"><div class="sts">${col(ps[1])}${col(ps[0])}${col(ps[2])}</div><div class="podr">
-      <h1>${top.length > 1 ? 'Égalité !' : esc(top[0]?.name || '') + (G.teams ? ' gagnent !' : ' gagne !')}</h1>
+      <h1>${top.length > 1 ? 'Égalité\u00a0!' : esc(top[0]?.name || '') + (G.teams ? ' gagnent\u00a0!' : ' gagne\u00a0!')}</h1>
       <div class="rest">${ps.slice(3).map((p) => `<p><span>${p.rank}. ${esc(p.name)}</span><span>${pts(p.score)}</span></p>`).join('')}</div>
       <div class="aw">${awards().map(([t, n, v]) => `<p>${t} : <b>${esc(n)}</b>, ${v}</p>`).join('')}</div>
       ${G.tally.n > 1 ? '<button data-do="board">Classement de la soirée</button>' : ''}      <button data-do="salon">Retour au salon</button><button class="go" data-do="next">On rejoue</button></div></div>`;

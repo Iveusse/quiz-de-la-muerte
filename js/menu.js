@@ -1,9 +1,12 @@
 import { esc, creature, lookPicker, bindLooks, saveMe } from './common.js';
 import { GAMES, nav, onStop, stopAll } from './life.js';
-import { qrSvg, share } from './invite.js';
+import { qrSvg, share, siteUrl } from './invite.js';
 import { openReport } from './report.js';
 import { setSound, soundOn, unlock } from './sound.js';
 import { RULES } from './regles.js';
+import { COFFEE } from './config.js';
+
+export const coffee = () => window.open(COFFEE, '_blank', 'noopener');
 
 // Fenêtre plein écran, fermée d'elle-même si on change de jeu
 export function sheet(title, html) {
@@ -26,7 +29,7 @@ export function showRules(game) {
   sheet(all.length > 1 ? 'Les règles' : `Règles du ${GAMES[game].toLowerCase()}`, all.map((k) => `${all.length > 1 ? `<h3>${k === 'salon' ? 'Le salon' : GAMES[k]}</h3>` : ''}${RULES[k].short ? `<p>${RULES[k].short}</p>` : ''}${list(k)}`).join(''));
 }
 export function addTv(code) {
-  sheet('Ajouter une télé', `<ol class="stp"><li>Sur la télé ou l'ordinateur relié à la télé, ouvre<b>${esc(location.host + location.pathname.replace(/index\.html$/, ''))}</b></li><li>Choisis <b>Cet écran est la télé</b></li><li>Touche <b>Rejoindre un salon</b> et tape le code <strong>${esc(code)}</strong></li></ol><p>La télé prend le relais, personne ne rescanne. Les équipes et les points restent.</p><p>Si une partie est en cours, la télé se branche au retour au salon.</p>`);
+  sheet('Ajouter une télé', `<ol class="stp"><li>Sur la télé ou l'ordinateur relié à la télé, ouvre<b>${esc(siteUrl().replace(/^https?:\/\//, ''))}</b></li><li>Choisis <b>Cet écran est la télé</b></li><li>Touche <b>Rejoindre un salon</b> et tape le code <strong>${esc(code)}</strong></li></ol><p>La télé prend le relais, personne ne rescanne. Les équipes et les points restent.</p><p>Si une partie est en cours, la télé se branche au retour au salon.</p>`);
 }
 export function invite(code) {
   const s = sheet('Inviter', `<div class="qrp">${qrSvg(code)}</div><p class="cen">Fais scanner ce QR code, ou donne le code <b class="ye">${esc(code)}</b>.</p><div class="sp"></div><button type="button" class="go" data-sh>Partager le lien</button>`);
@@ -59,6 +62,7 @@ export function openMenu(c) {
     s.el.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { s.close(); c.send('boss', { to: b.dataset.to }); }; });
   }, 'c');
   add('Un souci, une idée ?', openReport, 'c');
+  if (COFFEE) add('Offrez-moi un café', coffee, 'c');
   const s = sheet('Menu', `<div class="ml">${items.map(([l, , k], i) => `<button type="button" class="${k}" data-m="${i}">${l}</button>`).join('')}</div><div class="sp"></div><button type="button" class="qt1" data-q>Quitter le salon</button>`);
   s.el.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { s.close(); items[+b.dataset.m][1](); }; });
   s.el.querySelector('[data-q]').onclick = () => { s.close(); confirm('Quitter le salon ?', engine ? "Le jeu tourne sur ton téléphone : si tu pars, tout le monde est arrêté. Tu pourras reprendre le salon depuis l'accueil." : 'Tu pourras revenir avec le code ' + esc(code) + '.', 'Quitter', () => {
