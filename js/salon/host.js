@@ -1,3 +1,4 @@
+import { heard } from '../vu.js';
 import { qrSvg } from '../invite.js';
 import { openRoom } from '../net.js';
 import { pace } from '../pace.js';
@@ -54,6 +55,7 @@ const settle = () => { if (G.teams && G.how === 'hasard') level(list(), G.teams)
 function onMsg(m) {
   if (!m || typeof m.id !== 'string' || m.id.length > 40) return;
   if (m.t === 'tv') { if (local) give(m.id); return; }
+  if (m.t === 'vu') return heard(m.id, m.s); // ce qu'il a déjà vu
   let p = G.players[m.id];
   if (m.t === 'hi') {
     const isNew = !p;

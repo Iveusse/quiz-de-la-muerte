@@ -1,3 +1,5 @@
+import { saw, mineText } from './vu.js';
+import { flag } from './ui.js';
 import { RUSH_N, RUSH_MS } from './rules.js';
 import { openRoom } from './net.js';
 import { startHost } from './host.js';
@@ -27,7 +29,7 @@ export function startTable(root, resume, from = null) {
 }
 function connect() {
   born = last = Date.now();
-  if (!room) { const r = openRoom(code, { me: me.id, onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
+  if (!room) { const r = openRoom(code, { me: me.id, onState, onStatus: (ok) => { if (ok) { hi(); tell(); } draw(); } }); room = r; onStop(() => r.close()); }
   every(hi, 4000);
   every(tick, 100);
   every(resend, 1200);
@@ -37,6 +39,7 @@ function connect() {
   listen(window, 'pageshow', hi);
   draw();
 }
+const tell = () => { const s = mineText(); if (s) room.send('msg', { t: 'vu', id: me.id, s }); };
 const hi = () => room.send('msg', { t: 'hi', id: me.id, name: me.name, seed: me.seed });
 const my = () => S?.players.find((p) => p.id === me.id);
 function resend() {
@@ -52,6 +55,8 @@ function onState(s) {
   last = Date.now(); S = s; if (fresh) { scrollTo(0, 0); isNew(); }
   if (TIMED.includes(s.phase) && fresh) { t0 = performance.now() - (s.len - s.left); mine = null; draft = ''; badSeen = 0; rush = []; flash = null; rt0 = performance.now(); }
   if (fresh) hit = null;
+  // On retient ce qui est passé à l'écran, pour ne pas retomber dessus dans un autre salon
+  if (fresh && s.q && s.phase === 'reveal') saw(...(s.q.rush ? s.q.rush.map((x) => x.text) : [s.q.text + (s.q.img ? ' ' + s.q.img : '')]));
   // Bluff refusé car trop proche de la vérité : on rouvre la saisie
   if (s.phase === 'bluff' && (my()?.bad || 0) > badSeen) { badSeen = my().bad; mine = null; }
   if (s.phase === 'reveal') nextAt = Date.now() + s.left;
@@ -165,10 +170,10 @@ const views = {
     : `${top(p)}${clock()}<div class="mid"><div class="giant">${creature(r?.seed || 1, r?.color)}</div><h1>Écoute ${esc(r?.name || '')}</h1><p>La question ne s'affichera pas, il faut tendre l'oreille.</p></div>`; },
   bluff: (p) => `${top(p)}${clock()}<p class="cy">Le bluff</p><h1>${esc(S.q.text)}</h1>${mine ? `<div class="mid"><p>Ton bluff est parti :</p><h1 class="ye">${esc(mine.text)}</h1><p>Garde un air innocent.</p></div>`
     : `<form class="lie"><label for="lie">Invente une fausse réponse crédible. +250 points par joueur piégé.</label><input id="lie" maxlength="45" autocomplete="off" required>${p.bad ? '<p class="alert">Trop proche de la vérité ! Trouve autre chose.</p>' : ''}<button class="go">Envoyer mon bluff</button></form>`}<div class="sp"></div>${count()}`,
-  vote: (p) => { const who = S.q.kind === 'who'; return `${top(p)}${clock()}<p class="cy">${who ? 'Qui de nous ? Vote comme la majorité : +500' : 'Où est la vérité ? +750'}</p><h1>${esc(S.q.text)}</h1>
+  vote: (p) => { const who = S.q.kind === 'who'; return `${top(p)}${clock()}<p class="cy">${who ? 'Qui de nous ? Vote comme la majorité : +500' : 'Où est la vérité ? +750'}</p>${S.ontv ? up() : `<h1>${esc(S.q.text)}</h1>`}
     <div class="pa vo">${S.q.opts.map((o, i) => { const own = !who && o.by.includes(me.id); return `<button data-i="${i}" class="opt ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine || own ? 'disabled' : ''}>${who ? creature(o.seed, o.color) : ''}<span>${esc(o.label)}${own ? ' (ton bluff)' : ''}</span></button>`; }).join('')}</div>${count()}`; },
   question: (p) => S.q.reader === me.id ? `${top(p)}${clock()}<p class="cy">Tu peux relire, mais pas souffler</p><h1 class="lect">${esc(S.q.text)}</h1><div class="ro">${S.q.opts.map((o, i) => `<p class="o${i}"><b>${LETTERS[i]}</b> ${esc(o)}</p>`).join('')}</div><div class="sp"></div>${count()}` : `${top(p)}${clock()}
-    <p class="cy">${esc(S.q.theme)}, ${LEVELS[S.q.level].toLowerCase()}</p><h1>${S.q.kind === 'reader' ? `Question lue par ${esc(S.players.find((x) => x.id === S.q.reader)?.name || '')}` : esc(S.q.text)}</h1>${p.fog ? `<p class="fogby alert" hidden>${esc(p.fog)} t'a embrumé !</p>` : ''}
+    <p class="cy">${esc(S.q.theme)}, ${LEVELS[S.q.level].toLowerCase()}</p>${S.q.kind === 'reader' ? `<h1>Question lue par ${esc(S.players.find((x) => x.id === S.q.reader)?.name || '')}</h1>` : S.ontv ? up() : `<h1>${esc(S.q.text)}</h1>${flag(S.q.img)}`}${p.fog ? `<p class="fogby alert" hidden>${esc(p.fog)} t'a embrumé !</p>` : ''}
     <div class="pa">${S.q.opts.map((o, i) => `<button data-i="${i}" class="opt o${i} ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine ? 'disabled' : ''}><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>${S.mode === 'table' ? count() : ''}`,
   reveal: (p) => {
     if (S.q.res) return `${top(p)}<div class="mid res ${p.gain ? 'good' : 'bad'}">${react(p, p.gain)}<h1>${verdict(p)}</h1><div class="huge">${p.gain ? '+' + pts(p.gain) : 0}</div><p>Regarde la télé, ça va parler.</p></div>${blow(p)}${next(p)}`;
@@ -181,6 +186,8 @@ const views = {
   podium: (p) => `${top(p)}${petals()}<div class="mid"><div class="giant">${creature(p.seed, p.color, p.rank === 1)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : p.rank === 1 ? 'Victoire !' : `Tu finis ${p.rank}e`}</h1><p>${pts(p.score)} points</p></div>${board()}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`,
 };
 
+// Avec une télé, la question n'est que là-bas : on lève la tête, comme tout le monde
+const up = () => '<p class="up">La question est sur la télé</p>';
 // Écrans propres au mode sans télé : tout ce que la télé montrerait est sur chaque téléphone
 // Sa tête saute de joie ou fait non
 const react = (p, ok) => `<div class="rea ${ok ? 'yay' : 'nay'}">${creature(p.seed, p.color)}</div>`;
@@ -194,7 +201,7 @@ const table = {
       <div class="rs">${S.q.rush.map((x, i) => `<div><p>${esc(x.text)}<b class="${p.ra[i] === x.ok ? 'okk' : 'kok'}">${esc(x.opts[x.ok])}</b></p><strong class="${p.ra[i] === x.ok ? 'okk' : 'kok'}">${p.ra[i] === x.ok ? 'Oui' : 'Non'}</strong></div>`).join('')}</div>
       ${blow(p)}${board()}<div class="sp"></div>${next(p)}`; }
     const lu = S.q.reader === me.id, ok = lu || p.a === S.ok; return `${top(p)}<div class="tres ${ok ? 'good' : 'bad'}">${react(p, ok)}<h1>${lu ? 'Bien lu !' : ok ? 'Bien joué !' : p.a === null ? 'Trop tard !' : 'Raté !'}</h1><span class="n">${ok ? '+' + pts(p.gain) : 0}</span></div>
-    <p class="cy">${esc(S.q.text)}</p><div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
+    <p class="cy">${esc(S.q.text)}</p>${flag(S.q.img)}<div class="rt o${S.ok}"><b>${LETTERS[S.ok]}</b><span>${esc(S.q.opts[S.ok])}</span></div>${S.note ? `<p class="exp">${esc(S.note)}</p>` : ''}
     ${blow(p)}${board()}<div class="sp"></div>${next(p)}`; },
   podium: (p) => { const w = S.players.filter((x) => x.rank === 1); return `${top(p)}${petals()}<div class="win"><div class="giant">${creature(w[0].seed, w[0].color, true)}</div><h1>${S.teams ? teamEnd(S.tms, p.team) : w.length > 1 ? 'Égalité\u00a0!' : p.rank === 1 ? 'Tu gagnes !' : esc(w[0].name) + ' gagne\u00a0!'}</h1></div>
     ${board()}${S.aw.map(([t, n, v]) => `<p>${esc(t)} : <b class="ye">${esc(n)}</b>, ${esc(v)}</p>`).join('')}${totalList(S.tot, me.id)}<div class="sp"></div>${end()}`; },

@@ -114,4 +114,9 @@ input, .ph input, .mn input, .rep textarea, .rep input[type=email] { color: var(
 /* Couleurs des quatre réponses */
 .o0 { --o: #ff7ab8; } .o1 { --o: #34d8c9; } .o2 { --o: #ffb92b; } .o3 { --o: #a8df45; } .pa .yes { --o: #a8df45; background-color: #a8df45; } .pa .no { --o: #ff7d8c; background-color: #ff7d8c; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .petals { display: none; } }
-.ph.start .hb .tx { white-space: nowrap; } .ph.start .hb.c4 .tx { font-size: 16px; padding: 4px 7px; } @media (min-width: 1600px) { body.home .ph.start { zoom: 1.25; height: 80vh; min-height: 0; } :root body.home .ph.start .hero { flex: none; margin: auto; } :root body.home .ph.start .hero .skull { height: 200px; } body > .mn { zoom: 1.3; } }
+.ph.start .hb .tx { white-space: nowrap; } .ph.start .hb.c4 .tx { font-size: 16px; padding: 4px 7px; }
+.flag { display: flex; justify-content: center; } .flag img { display: block; border-radius: 6px; box-shadow: 0 0 0 2px rgb(255 255 255 / .85), 0 6px 18px rgb(0 0 0 / .3); }
+.ph .flag { margin: 6px 0 12px; } .ph .flag img { width: 128px; height: 96px; } .ph .flag ~ .pa.pa:not(.vo) { grid-auto-rows: minmax(52px, 1fr); gap: 9px; } .ph .flag ~ .pa .opt { padding-top: 6px; padding-bottom: 6px; } [data-theme=loteria] .ph .flag ~ .pa:not(.vo) .opt { min-height: 104px; padding: 16px; } .ph .tres ~ .flag img { width: 80px; height: 60px; }
+.tv .flag img { width: 22rem; height: 16.5rem; } .tv.question .fq.fq.fq { font-size: 4rem; } .tv.reveal .flag img { width: 14rem; height: 10.5rem; }
+.ph .up { text-align: center; font-size: 18px; font-weight: 700; margin: 2px 0 12px; }
+@media (min-width: 1600px) { body.home .ph.start { zoom: 1.25; height: 80vh; min-height: 0; } :root body.home .ph.start .hero { flex: none; margin: auto; } :root body.home .ph.start .hero .skull { height: 200px; } body > .mn { zoom: 1.3; } }

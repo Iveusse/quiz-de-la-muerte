@@ -1,12 +1,11 @@
-import { QUESTIONS } from './questions.js';
-import { BLUFFS, WHO } from './extras.js';
-import { YOUNG_QUESTIONS, YOUNG_BLUFFS, YOUNG_WHO } from './jeunes.js';
+import { DECKS } from './banque/index.js';
+import { saw, heard, seenBy } from './vu.js';
 import { openRoom } from './net.js';
 import { pace } from './pace.js';
-import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
+import { score, ranking, pickQuestions, freshest, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, petals, skull, stayAwake, TEAMS, signed, FREE_PTS } from './common.js';
 import { every, listen, onStop, nav, crewOf, chefOf } from './life.js';
-import { teamPills } from './ui.js';
+import { teamPills, flag, flagUrl } from './ui.js';
 import { level, smallest } from './salon/teams.js';
 import { isFree } from './salon/settings.js';
 import { countGame } from './stats.js';
@@ -29,7 +28,7 @@ export function startHost(root, resume, table = null, from = null) {
   const old = !from && resume && savedGame();
   G = old || { code: from.code, phase: 'ready', nextAt: Date.now() + 1e9, players: {}, order: 0, qs: [], n: -1, answers: {}, teams: from.teams, tally: from.tally, salon: from.salon };
   if (from) {
-    const s = G.salon.set; Object.assign(G, { count: s.count, secs: s.secs, fun: s.fun, aloud: s.aloud, young: s.young, free: isFree(s) });
+    const s = G.salon.set; Object.assign(G, { count: s.count, secs: s.secs, fun: s.fun, aloud: s.aloud, ontv: s.ontv, young: s.young, free: isFree(s) });
     for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
   }
   G.boss = G.salon.boss;
@@ -72,6 +71,7 @@ const acted = (p) => (G.phase === 'rush' ? G.answers[p.id]?.a.length === RUSH_N 
 
 function onMsg(m) {
   if (!m || typeof m.id !== 'string' || m.id.length > 40) return;
+  if (m.t === 'vu') return heard(m.id, m.s); // ce qu'il a déjà vu
   let p = G.players[m.id];
   if (m.t === 'hi') {
     if (!p) {
@@ -128,16 +128,17 @@ function advance() {
   else if (G.phase === 'podium') start(); // on rejoue, mêmes équipes et mêmes réglages
 }
 const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0, won: 0, lost: 0, duels: 0 });
-const toQuiz = ([theme, level, text, a, note]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; };
-// Mode jeunes : ses propres questions, et sa propre mémoire de ce qui a déjà été vu
-const deck = () => (G.young ? { q: YOUNG_QUESTIONS, bluff: YOUNG_BLUFFS, who: YOUNG_WHO, k: '-j' } : { q: QUESTIONS, bluff: BLUFFS, who: WHO, k: '' });
+const toQuiz = ([theme, level, text, a, note, , img]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, img: img || null, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; };
+// Mode jeunes : ses propres questions
+const deck = () => DECKS[G.young ? 1 : 0];
+// Ce que les joueurs présents ont déjà vu, y compris dans d'autres salons
+const known = () => seenBy(alive().map((p) => p.id));
 function start() {
   const here = alive(); if (!here.length) return;
   for (const p of list()) if (!here.includes(p)) delete G.players[p.id];
   level(list(), G.teams);
   countGame(G, 'quiz', alive().length);
-  G.qs = pickQuestions(deck().q, G.count, store.get('qm-seen' + deck().k, []), shuffle)
-    .map(toQuiz);
+  G.qs = pickQuestions(deck().q, G.count, known(), shuffle).map(toQuiz);
   for (const p of list()) Object.assign(p, blank());
   G.ev = [];
   G.n = -1; G.phase = 'ready'; G.nextAt = Date.now() + 4000; G.paused = false;
@@ -150,22 +151,22 @@ function next() {
   for (const p of list()) Object.assign(p, { robbed: false, won: 0, lost: 0 });
   const kind = plannedKind(G.n, G.fun, alive().length, G.aloud), q = cur(), D = deck();
   if (kind === 'who') {
-    G.qs[G.n] = { kind, theme: 'Qui de nous ?', text: unseen('qm-who' + D.k, D.who, (w) => w), opts: alive().sort((a, b) => a.joined - b.joined).map((p) => ({ id: p.id, label: p.name, seed: p.seed, color: p.color })) };
+    G.qs[G.n] = { kind, theme: 'Qui de nous ?', text: unseen(D.who, (w) => w), opts: alive().sort((a, b) => a.joined - b.joined).map((p) => ({ id: p.id, label: p.name, seed: p.seed, color: p.color })) };
     begin('vote', LEN.who);
   } else if (kind === 'bluff') {
-    const [text, truths, note] = unseen('qm-bluff' + D.k, D.bluff, (b) => b[0]);
+    const [text, truths, note] = unseen(D.bluff, (b) => b[0]);
     G.qs[G.n] = { kind, theme: 'Le bluff', text, truths, note, lies: {}, bad: {}, opts: [] };
     begin('bluff', LEN.bluff);
   } else if (kind === 'duel' && alive().every((p) => foes(p).length)) {
     // Des questions courtes, faciles ou moyennes, jamais vues si possible
-    const old = new Set(store.get('qm-seen' + D.k, [])), later = new Set(G.qs.map((x) => x.text));
-    const pool = shuffle(D.q.filter((x) => x[1] < 3 && x[2].length <= 72 && !later.has(x[2])));
-    const rush = [...pool.filter((x) => !old.has(x[2])), ...pool.filter((x) => old.has(x[2]))].slice(0, RUSH_N).map(toQuiz);
-    rush.forEach((x) => remember('qm-seen' + D.k, x.text, D.q.length));
+    const later = new Set(G.qs.map((x) => x.text));
+    const rush = freshest(D.q.filter((x) => x[1] < 3 && !x[6] && x[2].length <= 72 && !later.has(x[2])), (x) => x[2], known(), shuffle, RUSH_N).map(toQuiz);
+    saw(...rush.map((x) => x.text));
     G.qs[G.n] = { kind, theme: 'Le duel', text: 'Le duel', opts: [], rush }; begin('pick', LEN.pick);
   } else {
-    remember('qm-seen' + D.k, q.text, D.q.length);
-    if (kind === 'reader') {
+    saw(q.text + (q.img ? ' ' + q.img : ''));
+    const soonImg = G.qs[G.n + 1]?.img; if (soonImg) new Image().src = flagUrl(soonImg);
+    if (kind === 'reader' && !q.img) { // un drapeau ne se lit pas à voix haute
       const r = shuffle(alive()).sort((a, b) => a.reads - b.reads)[0]; r.reads++;
       q.kind = 'reader'; q.reader = r.id; begin('read', LEN.read);
     } else begin('question', G.secs * 1000);
@@ -173,11 +174,7 @@ function next() {
   sfx.question();
 }
 function begin(phase, len) { G.phase = phase; G.len = len; G.answers = {}; G.startedAt = Date.now(); allIn = 0; lastSecond = -1; commit(); }
-function remember(key, text, total) { const l = store.get(key, []); l.push(text); store.set(key, l.slice(-Math.floor(total * 0.8))); }
-function unseen(key, all, text) {
-  const old = new Set(store.get(key, [])), l = shuffle(all), x = l.find((e) => !old.has(text(e))) || l[0];
-  remember(key, text(x), all.length); return x;
-}
+function unseen(all, text) { const [x] = freshest(all, text, known(), shuffle); saw(text(x)); return x; }
 function endPhase() {
   const q = cur();
   if (G.phase === 'pick') {
@@ -273,10 +270,10 @@ function state() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
   return {
     game: 'quiz', mode: G.mode, owner: G.owner, code: G.code, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
-    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
+    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, ontv: G.mode === 'tv' && G.ontv !== false, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (timed || show) ? {
-      kind: q.kind, text: G.phase === 'pick' ? '' : q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, duel: q.duel || null, rush: q.rush && G.phase !== 'pick' ? q.rush.map((x) => ({ text: x.text, opts: x.opts, ok: x.ok })) : null, res: show ? q.res || null : null,
+      kind: q.kind, img: q.img || null, text: G.phase === 'pick' ? '' : q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, duel: q.duel || null, rush: q.rush && G.phase !== 'pick' ? q.rush.map((x) => ({ text: x.text, opts: x.opts, ok: x.ok })) : null, res: show ? q.res || null : null,
       opts: ['read', 'bluff', 'pick'].includes(G.phase) ? [] : q.kind === 'who' ? q.opts : q.kind === 'bluff' ? q.opts.map((o) => ({ label: o.label, by: o.by })) : q.opts,
     } : null,
     ok: show ? q.ok : null,
@@ -348,7 +345,7 @@ const views = {
     const q = G.qs[G.n], ps = list(), k = ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : Math.max(4, ps.length);
     return `${head(q)}
       ${timer()}
-      <h1 class="qt">${q.kind === 'reader' ? `Question lue par ${esc(nameOf(q.reader))}` : esc(q.text)}</h1>
+      <h1 class="qt ${q.img ? 'fq' : ''}">${q.kind === 'reader' ? `Question lue par ${esc(nameOf(q.reader))}` : esc(q.text)}</h1>${flag(q.img)}
       <div class="opts">${q.opts.map((o, i) => `<div class="opt o${i}"><b>${LETTERS[i]}</b><span>${esc(o)}</span></div>`).join('')}</div>
       <div class="row" style="--k:${k}">${ps.sort((a, b) => b.score - a.score || a.joined - b.joined).map((p) => chip(p, `<small>${G.answers[p.id] ? 'Répondu' : pts(p.score)}</small>`).replace('class="pl', `class="pl ${G.answers[p.id] ? 'done' : ''}`)).join('')}</div>`;
   },
@@ -356,7 +353,7 @@ const views = {
     if (cur().res) return special();
     const q = G.qs[G.n], ps = ranking(list()), good = ps.filter((p) => G.answers[p.id]?.i === q.ok).length, max = Math.max(1, ps[0]?.score || 1);
     const answers = q.rush ? `<div class="ra ${ps.length > 8 ? 'two' : ''}">${q.rush.map((x, k) => `<div><p>${esc(x.text)}</p><b>${esc(x.opts[x.ok])}</b><small>${ps.filter((p) => G.answers[p.id]?.a[k]?.i === x.ok).length} sur ${ps.length}</small></div>`).join('')}</div>` : '';
-    return `<header><span class="cy">${esc(q.text)}</span><span class="nw">${G.n + 1} sur ${G.qs.length}</span></header>
+    return `<header><span class="cy">${esc(q.text)}</span><span class="nw">${G.n + 1} sur ${G.qs.length}</span></header>${flag(q.img)}
       ${answers || `<div class="right o${q.ok}"><b>${LETTERS[q.ok]}</b><span>${esc(q.opts[q.ok])}</span><small>${plural(good, 'bonne réponse', 'bonnes réponses')} sur ${ps.length - (q.reader ? 1 : 0)}</small></div>`}
       ${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}
       ${evLine()}${teamBar()}

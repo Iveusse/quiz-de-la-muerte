@@ -20,3 +20,6 @@ export const endFoot = (S, boss) => (boss ? '<div class="ft"><div class="set"><b
 // Pas encore dans la partie : on cherche, ou c'est complet. Toujours une sortie.
 export const waiting = (S, code, slow) => `<div class="mid"><h1>${S && S.players.length >= 16 ? 'Le salon est complet' : slow ? `Personne dans le salon ${esc(code)}` : 'On cherche le salon...'}</h1><p>${S && S.players.length >= 16 ? '16 joueurs, c\'est le maximum.' : slow ? "Vérifie le code. S'il est bon, le téléphone ou la télé qui tient le salon doit rester allumé sur le jeu." : 'Salon ' + esc(code)}</p></div><button type="button" data-out>Retour à l'accueil</button>`;
 export const lostText = (S) => (S?.mode === 'table' ? `Le téléphone de ${S.players.find((x) => x.id === S.owner)?.name || 'celui qui a ouvert le salon'} ne répond plus. Le jeu doit y rester ouvert.` : 'La télé ne répond plus, on réessaie...');
+// Drapeau à reconnaître : le code vient de l'hôte, on n'accepte que deux lettres
+export const flagUrl = (c) => `vendor/drapeaux/${c}.svg`;
+export const flag = (c) => (/^[a-z]{2}$/.test(c || '') ? `<div class="flag"><img src="${flagUrl(c)}" alt="Drapeau à reconnaître"></div>` : '');

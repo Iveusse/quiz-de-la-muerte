@@ -11,23 +11,31 @@ export function ranking(players) {
   let rank = 0;
   return l.map((p, i) => { if (!i || p.score !== l[i - 1].score) rank = i + 1; return { ...p, rank }; });
 }
-// Du facile au difficile, thèmes équilibrés, questions jamais vues en priorité
+// Ce qui identifie une question : son texte, plus l'image pour les drapeaux, qui ont tous le même texte
+export const idOf = (q) => q[2] + (q[6] ? ' ' + q[6] : '');
+// Du facile au difficile, thèmes équilibrés, questions jamais vues en priorité.
+// seen : liste de textes, ou fonction (texte) => 0 si personne ne l'a vue, plus haut si elle est connue ou récente.
+// Les séries (q[5], ex. les capitales) : au plus la moitié de la partie, et on évite deux fois la même famille.
 export function pickQuestions(all, count, seen, shuffle) {
-  const used = {}, out = [], old = new Set(seen), last = [];
+  const used = {}, fam = {}, out = [], old = typeof seen === 'function' ? null : new Set(seen), cap = Math.ceil(count / 2); let series = 0;
+  const known = old ? (t) => (old.has(t) ? 1 : 0) : seen;
   const base = Math.floor(count / 3), extra = count % 3;
   const share = [base + (extra > 0), base + (extra > 1), base];
   share.forEach((want, k) => {
-    let pool = shuffle(all.filter((q) => q[1] === k + 1));
-    pool = [...pool.filter((q) => !old.has(q[2])), ...pool.filter((q) => old.has(q[2]))];
+    const pool = shuffle(all.filter((q) => q[1] === k + 1)).map((q) => ({ q, v: known(idOf(q)) * 100 }));
     for (let i = 0; i < want && pool.length; i++) {
-      const cost = (q) => (old.has(q[2]) ? 100 : 0) + (used[q[0]] || 0) * 2 + (last[last.length - 1] === q[0] ? 1 : 0);
-      let b = 0;
-      pool.forEach((q, j) => { if (cost(q) < cost(pool[b])) b = j; });
-      const q = pool.splice(b, 1)[0];
-      used[q[0]] = (used[q[0]] || 0) + 1; last.push(q[0]); out.push(q);
+      const cost = ({ q, v }) => v + (used[q[0]] || 0) * 2 + (out.length && out[out.length - 1][0] === q[0] ? 1 : 0) + (q[5] ? (fam[q[5]] || 0) * 3 + (series >= cap ? 20 : 0) : 0);
+      let b = 0, low = Infinity;
+      pool.forEach((x, j) => { const c = cost(x); if (c < low) { low = c; b = j; } });
+      const { q } = pool.splice(b, 1)[0];
+      used[q[0]] = (used[q[0]] || 0) + 1; if (q[5]) { fam[q[5]] = (fam[q[5]] || 0) + 1; series++; } out.push(q);
     }
   });
   return out;
+}
+// La moins connue d'une liste, au hasard parmi les ex aequo
+export function freshest(all, text, known, shuffle, n = 1) {
+  return shuffle(all).map((x) => [known(text(x)), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
 }
 
 // Manches surprises : 5e, 15e... Qui de nous, 7e, 17e... duel, 10e, 20e... bluff, et le lecteur en 3e, 8e, 13e...

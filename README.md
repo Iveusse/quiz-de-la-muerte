@@ -70,6 +70,9 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Réseau (`js/net.js`, `js/pace.js`) : Supabase Realtime, offre gratuite (100 messages par seconde, 200 appareils, 2 millions de messages par mois, un message compté par appareil qui reçoit). Chaque joueur parle à l'hôte sur une ligne directe, avec repli sur le canal commun. L'hôte regroupe ses envois. Mesuré en simulation : environ 6 messages par seconde à 8 joueurs, 14 à 16 joueurs avec télé.
 - Vieux navigateurs (Samsung The Frame 2020 = Chrome 69, télés d'avant 2024, vieux téléphones) : `index.html` les renvoie vers `compat.html`, une copie traduite dans `compat/`. Elle est fabriquée par `npm run compat` (`npm install` la première fois). **À relancer après chaque changement**, sinon `npm test` échoue.
 - Lien « Offrez-moi un café » : mettre l'adresse dans `COFFEE` (`js/config.js`), puis `npm run compat`. Vide, il n'apparaît pas.
+- Questions : écrites à la main (`js/questions.js`, `js/jeunes.js`, `js/banque/plus.js`), séries (`js/banque/series*.js`), drapeaux (`js/banque/drapeaux.js`, images flag-icons sous licence MIT), bluffs et « Qui de nous » (`js/extras.js`, `js/banque/surprises.js`). Tout est assemblé dans `js/banque/index.js`.
+- Mémoire des questions vues (`js/vu.js`) : chaque téléphone retient les siennes et les envoie au salon. Le tirage évite ce que les joueurs présents connaissent.
+- Avec une télé, la question n'est affichée que sur la télé. Réglage « Question seulement sur la télé » pour jouer à distance.
 - Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
