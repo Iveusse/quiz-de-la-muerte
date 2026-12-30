@@ -1,5 +1,6 @@
 import { qrSvg } from '../invite.js';
 import { openRoom } from '../net.js';
+import { pace } from '../pace.js';
 import { MAX_PLAYERS } from '../rules.js';
 import { themesOf } from '../bac/themes.js';
 import { pickThemes, NB } from '../bac/rules.js';
@@ -12,7 +13,7 @@ import { OPTS, loadSet, saveSet, mix, about } from './settings.js';
 
 // Le salon : on y entre, on choisit le jeu, les réglages et les équipes, puis on lance. On y revient après chaque partie.
 const SAVE = 'qm-salon', GONE_MS = 60000;
-let G, room, app, local = null, online = false, sendTimer = 0, lastTick = 0, swapped = 0, given = null;
+let G, room, app, local = null, online = false, lastTick = 0, swapped = 0, given = null;
 
 const fresh = (g) => g && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null;
 export const savedGame = () => fresh(store.get(SAVE, null));
@@ -34,9 +35,9 @@ export function startHost(root, resume, table = null, from = null) {
   room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); },
     // La télé à qui on a confié le salon a pris la main : ce téléphone redevient un simple joueur
     onState: local ? (s) => { if (given && s?.took === given) { const code = G.code; store.set(SAVE, null); nav.swap('salon', { role: 'player', code }); } } : undefined });
-  onStop(() => { clearTimeout(sendTimer); room.close(); });
+  onStop(() => { out.stop(); room.close(); });
   every(tick, 500);
-  every(push, 2000);
+  every(out.beat, 500);
   save();
   if (local) return { code: G.code, send: onMsg, push };
   listen(app, 'click', onClick);
@@ -47,7 +48,7 @@ const list = () => Object.values(G.players).sort((a, b) => a.joined - b.joined);
 const isHere = (p) => Date.now() - p.seen < ALIVE_MS;
 const alive = () => list().filter(isHere);
 const chef = () => chefOf(G);
-const changed = () => { save(); draw(); clearTimeout(sendTimer); sendTimer = setTimeout(push, 60); };
+const changed = () => { save(); draw(); soon(); };
 const settle = () => { if (G.teams && G.how === 'hasard') level(list(), G.teams); };
 
 function onMsg(m) {
@@ -116,14 +117,14 @@ function tick() {
   if (gone.length) { gone.forEach((p) => delete G.players[p.id]); settle(); changed(); }
   const k = list().map(isHere).join() + chef()?.id; if (k !== tick.k) { tick.k = k; changed(); }
 }
-function push() {
+function state() {
   const c = chef();
-  const state = { game: 'salon', phase: 'lobby', mode: G.mode, owner: G.owner, took: G.took || null, chef: c ? c.id : null, teams: G.teams, how: G.how, pick: G.pick, set: G.set, asks: G.asks, last: G.last,
+  return { game: 'salon', phase: 'lobby', mode: G.mode, owner: G.owner, took: G.took || null, chef: c ? c.id : null, teams: G.teams, how: G.how, pick: G.pick, set: G.set, asks: G.asks, last: G.last,
     tot: G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
     players: list().map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, team: p.team, off: !isHere(p) })) };
-  room.send('state', state);
-  if (local) local.onState(state);
 }
+const out = pace(() => { const s = state(); room.send('state', s); if (local) local.onState(s); }, () => { if (local) local.onState(state()); });
+const push = () => out.now(), soon = () => out.soon();
 
 function onClick(e) {
   const b = e.target.closest('[data-do]'); if (!b) return;

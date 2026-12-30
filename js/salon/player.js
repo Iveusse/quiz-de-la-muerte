@@ -43,7 +43,7 @@ function form(then) {
 }
 function enter() {
   joined = true; born = last = Date.now(); stayAwake();
-  if (!room) { const r = openRoom(code, { onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
+  if (!room) { const r = openRoom(code, { me: me.id, onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
   every(hi, 4000); every(() => draw(), 500);
   if (engine) { hi(); engine.push(); }
   listen(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') hi(); });

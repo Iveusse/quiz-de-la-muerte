@@ -1,6 +1,7 @@
 import { themesOf, PEOPLE, FREE } from './themes.js';
 import { unknown } from './lookup.js';
 import { openRoom } from '../net.js';
+import { pace } from '../pace.js';
 import { score, ranking, same, verdicts, settleSteals, refused, needed, needRule, pickThemes, pickLetter, MAX_PLAYERS, MAX_LEN, NB } from './rules.js';
 import { esc, pts, COLORS, store, shuffle, creature, petals, skull, stayAwake, FREE_PTS, TEAMS } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
@@ -16,7 +17,7 @@ import { sfx, unlock } from '../sound.js';
 const BOARD_MS = 10000;
 const SAVE = 'pb-game', SPIN_MS = 4500, CHECK_MS = 30000, QUICK_MS = 7000, REVEAL_MS = 40000, GRACE_MS = 1500, ALIVE_MS = 13000;
 const TIMED = ['write', 'check'];
-let G, room, app, online = false, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
+let G, room, app, online = false, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.salon && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
 
@@ -38,9 +39,9 @@ export function startHost(root, resume, table = null, from = null) {
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + REVEAL_MS;
   if (old && G.phase === 'ready') G.nextAt = Date.now() + SPIN_MS;
   room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); } });
-  onStop(() => { clearTimeout(sendTimer); room.close(); });
+  onStop(() => { out.stop(); room.close(); });
   every(tick, 100);
-  every(push, 2000);
+  every(out.beat, 500);
   if (from) { const t = setTimeout(start, 0); onStop(() => clearTimeout(t)); } // une fois le téléphone branché sur ce moteur
   if (local) return { code: G.code, send: onMsg, push };
   listen(app, 'click', onClick);
@@ -248,10 +249,9 @@ const thieves = (id) => names(Object.keys(G.grid).filter((x) => G.grid[x][G.k].s
 const cell = (c) => ({ w: c.w, st: c.st, pts: c.pts, by: c.by ? names(c.by) : '' });
 // Doublons côte à côte, puis les cases vides à la fin
 const rows = () => { const o = { ok: 0, dup: 1, letter: 2, steal: 3, empty: 4 }; return ranking(list()).filter((p) => G.grid[p.id]).map((p) => ({ p, c: G.grid[p.id][G.k] })).sort((a, b) => o[a.c.st] - o[b.c.st] || (a.c.st === 'dup' ? same(a.c.w).localeCompare(same(b.c.w)) : 0)); };
-const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); };
-function push() {
+function state() {
   const c = chef(), timed = TIMED.includes(G.phase), show = G.phase === 'reveal';
-  const state = {
+  return {
     game: 'bac', mode: G.mode, owner: G.owner, code: G.code, teams: G.teams, tms: tms(), phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, young: !!G.young, free: free(), paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
     next: editable() ? G.next : [], themes: G.n >= 0 ? G.themes : [], letter: G.n >= 0 && G.phase !== 'ready' ? G.letter : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
@@ -261,9 +261,9 @@ function push() {
     aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
     players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, gain: p.gain, rank: p.rank, team: p.team, stole: !!p.stole, done: timed && acted(p), r: show && !!G.ready[p.id], rev: (G.phase === 'write' ? G.sheets : G.votes)[p.id]?.rev || 0 })),
   };
-  room.send('state', state);
-  if (local) local.onState(state);
 }
+const out = pace(() => { const s = state(); room.send('state', s); if (local) local.onState(s); }, () => { if (local) local.onState(state()); });
+const push = () => out.now(), soon = () => out.soon();
 
 function onClick(e) {
   const b = e.target.closest('[data-do]'); if (!b) return;

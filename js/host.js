@@ -2,6 +2,7 @@ import { QUESTIONS } from './questions.js';
 import { BLUFFS, WHO } from './extras.js';
 import { YOUNG_QUESTIONS, YOUNG_BLUFFS, YOUNG_WHO } from './jeunes.js';
 import { openRoom } from './net.js';
+import { pace } from './pace.js';
 import { score, ranking, pickQuestions, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, petals, skull, stayAwake, TEAMS, signed, FREE_PTS } from './common.js';
 import { every, listen, onStop, nav, crewOf, chefOf } from './life.js';
@@ -15,7 +16,7 @@ import { sfx, unlock } from './sound.js';
 const BOARD_MS = 10000;
 const SAVE = 'qm-game', REVEAL_MS = 15000, TALK_MS = 30000, GRACE_MS = 900, ALIVE_MS = 13000;
 const LEN = { read: 25000, bluff: 60000, bluffVote: 35000, who: 25000, pick: 20000 }, STREAK_FOR_HIT = 3;
-let G, room, app, online = false, sendTimer = 0, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
+let G, room, app, online = false, lastSecond = -1, allIn = 0, local = null, lastTick = Date.now(), swapped = 0;
 
 export const savedGame = () => { const g = store.get(SAVE, null); return g && g.salon && Date.now() - g.savedAt < 3 * 3600e3 && Object.keys(g.players).length ? g : null; };
 
@@ -38,9 +39,9 @@ export function startHost(root, resume, table = null, from = null) {
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + waitMs();
   if (old && G.phase === 'ready') G.nextAt = Date.now() + 3000;
   room = openRoom(G.code, { onMsg, onStatus: (s) => { online = s; if (s) push(); draw(); if (local) local.onStatus(s); } });
-  onStop(() => { clearTimeout(sendTimer); room.close(); });
+  onStop(() => { out.stop(); room.close(); });
   every(tick, 100);
-  every(push, 2000);
+  every(out.beat, 500);
   if (from) { const t = setTimeout(start, 0); onStop(() => clearTimeout(t)); } // une fois le téléphone branché sur ce moteur
   if (local) return { code: G.code, send: onMsg, push };
   listen(app, 'click', onClick);
@@ -268,10 +269,9 @@ function awards() {
   if (bad && bad.hits) out.push(['Le plus fourbe', bad.name, plural(bad.hits, 'coup bas', 'coups bas')]);
   return out;
 }
-const soon = () => { clearTimeout(sendTimer); sendTimer = setTimeout(push, 80); };
-function push() {
+function state() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
-  const state = {
+  return {
     game: 'quiz', mode: G.mode, owner: G.owner, code: G.code, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
     phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
@@ -282,9 +282,9 @@ function push() {
     ok: show ? q.ok : null,
     players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, team: p.team, won: p.won, lost: p.lost, gain: p.gain, r: !!(show && G.ready[p.id]), rank: p.rank, streak: p.streak, tok: p.tok, fog: p.fog, robbed: p.robbed, bad: q?.bad?.[p.id] || 0, ra: show && q.rush ? (G.answers[p.id]?.a || []).map((x) => x.i) : null, a: G.phase === 'rush' ? (acted(p) ? true : null) : q?.rush && show ? null : G.phase === 'pick' ? (G.answers[p.id] ? true : null) : G.phase === 'bluff' ? (q.lies[p.id] ? true : null) : G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
   };
-  room.send('state', state);
-  if (local) local.onState(state);
 }
+const out = pace(() => { const s = state(); room.send('state', s); if (local) local.onState(s); }, () => { if (local) local.onState(state()); });
+const push = () => out.now(), soon = () => out.soon();
 
 function onClick(e) {
   const b = e.target.closest('[data-do]'); if (!b) return;

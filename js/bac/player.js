@@ -31,7 +31,7 @@ export function startTable(root, resume, from = null) {
 }
 function connect() {
   born = last = Date.now();
-  if (!room) { const r = openRoom(code, { onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
+  if (!room) { const r = openRoom(code, { me: me.id, onState, onStatus: (ok) => { if (ok) hi(); draw(); } }); room = r; onStop(() => r.close()); }
   every(hi, 4000);
   every(tick, 100);
   every(resend, 1500);

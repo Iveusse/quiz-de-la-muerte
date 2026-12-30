@@ -67,6 +67,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères), réglé dans `js/config.js`.
+- Réseau (`js/net.js`, `js/pace.js`) : Supabase Realtime, offre gratuite (100 messages par seconde, 200 appareils, 2 millions de messages par mois, un message compté par appareil qui reçoit). Chaque joueur parle à l'hôte sur une ligne directe, avec repli sur le canal commun. L'hôte regroupe ses envois. Mesuré en simulation : environ 6 messages par seconde à 8 joueurs, 14 à 16 joueurs avec télé.
 - Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
