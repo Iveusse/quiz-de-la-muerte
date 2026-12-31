@@ -9,15 +9,16 @@ import { themesOf, PEOPLE } from './themes.js';
 import { goodLetter, needRule, MAX_LEN, NB } from './rules.js';
 import { esc, pts, store, creature, petals, isNew, stayAwake, loadMe } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
+import { EMOJIS, RX_MAX, chips, burst } from './react.js';
 
 let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, key = '', engine = null, born = 0, nextAt = 0;
-let sheet = null, chk = null, picking = 0, aim = -1; // aim : thème pour lequel on choisit qui voler
+let sheet = null, chk = null, picking = 0, aim = -1, open = '', heap = [], sent = 0, fxs = -1; // open : réponse à laquelle on réagit, heap : réactions à envoyer. aim : thème pour lequel on choisit qui voler
 const $ = (s) => app.querySelector(s), $$ = (s) => app.querySelectorAll(s);
 
 // On arrive toujours du salon : le nom est déjà connu
 export function startPlayer(root, c, auto = true) {
   app = root; code = c; document.body.className = 'phone';
-  S = null; joined = false; last = 0; t0 = 0; key = ''; room = null; engine = null; sheet = null; chk = null; picking = 0; aim = -1;
+  S = null; joined = false; last = 0; t0 = 0; key = ''; room = null; engine = null; sheet = null; chk = null; picking = 0; aim = -1; open = ''; heap = []; sent = 0; fxs = -1;
   me = loadMe();
   probe.get = () => ({ jeu: 'bac', partie: code, mode: S?.mode, phase: S?.phase, lance_la_partie: !!engine, dernier_message_s: last ? Math.round((Date.now() - last) / 1000) : null, moi: me.id, etat: S });
   if (auto === 'table') return;
@@ -35,6 +36,7 @@ function connect() {
   every(hi, 4000);
   every(tick, 100);
   every(resend, 1500);
+  every(sendHeap, 500);
   if (engine) { hi(); engine.push(); }
   listen(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') hi(); else if (S?.phase === 'write') sendSheet(); });
   listen(window, 'pagehide', () => room.send('msg', { t: 'bye', id: me.id }));
@@ -61,12 +63,27 @@ function onState(s) {
     sheet = old && old.code === code && old.n === s.n && old.key === s.themes.join() + s.letter ? old
       : { code, n: s.n, key: s.themes.join() + s.letter, rev: 0, done: false, dirty: false, steal: null, a: Array.from({ length: NB }, () => ({ w: '', ms: 0 })) };
   }
-  if (fresh && s.phase === 'check') chk = { n: s.n, k: s.k, rev: 0, no: [], ok: false };
+  if (fresh && s.phase === 'check') { chk = { n: s.n, k: s.k, rev: 0, no: [], ok: false }; open = ''; heap = []; sent = 0; }
   if (s.phase === 'reveal') nextAt = Date.now() + s.left;
   if (s.phase === 'reveal' && fresh && my()?.gain) navigator.vibrate?.(80);
   if (fresh) { picking = 0; aim = -1; }
   draw();
+  laugh(s);
 }
+// Réactions des autres : chacune a un numéro, on ne montre que les nouvelles
+function laugh(s) {
+  const l = (s.fx || []).filter((x) => x.s > fxs && x.by !== me.id), first = fxs < 0; fxs = Math.max(fxs, 0, ...(s.fx || []).map((x) => x.s));
+  if (first || !l.length) return;
+  l.forEach((x, i) => setTimeout(() => burst(rowOf(x.to), x.e, nameOf(x.by)), i * 130));
+  if (l.some((x) => x.to === me.id)) navigator.vibrate?.(60);
+}
+const rowOf = (id) => [...$$('[data-r]')].find((e) => e.dataset.r === id);
+function react(to, e) {
+  if (S.phase !== 'check' || sent >= RX_MAX) return;
+  sent++; heap.push([to, e]); burst(rowOf(to), e, '');
+}
+// Les appuis en rafale partent ensemble
+function sendHeap() { if (heap.length && S?.phase === 'check') say('rx', { k: S.k, l: heap.splice(0, 12) }); }
 const saySheet = () => say('sheet', { a: sheet.a, done: sheet.done, steal: sheet.steal, rev: sheet.rev });
 function sendSheet(force) {
   if (!sheet || (!sheet.dirty && !force)) return;
@@ -95,6 +112,7 @@ function tick() {
   }
   const an = $('[data-ans]'); if (an) an.textContent = `${S.players.filter((p) => p.done).length} sur ${S.players.length} ${S.phase === 'write' ? 'ont terminé' : 'ont validé'}`;
   if (S.phase === 'check') $$('[data-no]').forEach((e) => { const r = S.rows.find((x) => x.id === e.dataset.no); e.className = r ? (r.no ? 'h-against' : 'h-' + r.u) : ''; e.textContent = !r ? '' : r.no >= r.need ? 'Refusée' : r.no ? `${r.no} refus sur ${r.need}` : HINT[r.u] || ''; });
+  if (S.phase === 'check') $$('[data-rx]').forEach((e) => { const h = chips(S.rows.find((x) => x.id === e.dataset.rx)?.rx, 5); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } });
   if (!TIMED.includes(S.phase)) return;
   const s = Math.max(0, Math.ceil(left() / 1000)), n = $('[data-left]');
   if (n && n.textContent !== String(s)) { n.textContent = s; $$('.bar i').forEach((b, i, l) => b.classList.toggle('on', i < Math.ceil(((s * 1000) / S.len) * l.length))); }
@@ -114,7 +132,7 @@ function draw(force) {
   const p = my(), ph = S?.phase;
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui ni le clavier
   const k = JSON.stringify([ph, S?.n, !!p, S?.chef === me.id, !S && Date.now() - born > 7000, ph === 'podium' && [S.chef, S.players.length],
-    ph === 'write' && [sheet.done, sheet.steal, aim], ph === 'check' && [chk, S.rows.map((r) => [r.id, r.w, r.st]), S.len],
+    ph === 'write' && [sheet.done, sheet.steal, aim], ph === 'check' && [chk, open, S.rows.map((r) => [r.id, r.w, r.st]), S.len],
     ph === 'reveal' && [p?.r, S.paused, S.next]]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${ph || ''}">${!S || !p ? waiting(S, code, Date.now() - born > 7000) : (S.mode === 'table' && table[ph] || views[ph])(p) + pass()}</div>`;
@@ -133,6 +151,8 @@ function draw(force) {
   if (ph === 'write' && p) bindSheet();
   if (ph === 'check') {
     $$('[data-ref]').forEach((b) => { b.onclick = () => { const id = b.dataset.ref; chk.no = chk.no.includes(id) ? chk.no.filter((x) => x !== id) : [...chk.no, id]; sendChk(); draw(); }; });
+    $$('[data-open]').forEach((b) => { b.onclick = () => { open = open === b.dataset.open ? '' : b.dataset.open; draw(); $('.emo')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; });
+    $$('[data-e]').forEach((b) => { b.onclick = () => react(open, +b.dataset.e); });
     const ok = $('[data-ok]'); if (ok) ok.onclick = () => { chk.ok = !chk.ok; sendChk(); draw(); };
   }
   tick();
@@ -175,7 +195,7 @@ const pass = () => (S.free && boss() && TIMED.includes(S.phase) ? '<button class
 const next = (p) => foot(S, p, boss(), S.n + 1 < S.rounds ? 'Manche suivante' : 'Voir le podium');
 const end = () => endFoot(S, boss());
 const mine = (p) => { const g = S.grid[me.id]; return `<div class="tres ${p.gain ? 'good' : 'bad'}"><div class="rea ${p.gain ? 'yay' : 'nay'}">${creature(p.seed, p.color)}</div><h1>${p.gain >= 4000 ? 'Carnage !' : p.gain >= 2000 ? 'Bien joué !' : p.gain ? 'Mouais...' : 'La honte !'}</h1><span class="n">${p.gain ? '+' + pts(p.gain) : 0}</span></div>
-  ${g ? `<div class="my">${g.map((c, i) => `<div class="s-${c.st}"><p><small>${esc(S.themes[i])}</small><b>${esc(c.w) || '...'}</b></p><span>${c.pts ? '+' + pts(c.pts) : c.by ? 'Volé par ' + esc(c.by) : STATUS[c.st]}</span></div>`).join('')}</div>` : ''}`; };
+  ${g ? `<div class="my">${g.map((c, i) => `<div class="s-${c.st}"><p><small>${esc(S.themes[i])}</small><b>${esc(c.w) || '...'}</b></p>${c.rx ? `<div class="rx">${chips(c.rx, 3)}</div>` : ''}<span>${c.pts ? '+' + pts(c.pts) : c.by ? 'Volé par ' + esc(c.by) : STATUS[c.st]}</span></div>`).join('')}</div>` : ''}`; };
 const place = (p) => { const above = S.players.filter((x) => x.score > p.score).pop(); return `<p class="pos cen">${above ? `${p.rank}e, à ${pts(above.score - p.score)} points derrière ${esc(above.name)}` : 'Tu es en tête'}</p>`; };
 const nameOf = (id) => S.players.find((x) => x.id === id)?.name || '?';
 const theft = (i) => (aim === i
@@ -189,8 +209,8 @@ const views = {
   check: (p) => {
     const vote = S.rows.some((r) => r.st === 'ok' && r.id !== me.id);
     return `<div class="hd">${menuBtn}<b class="let">${S.letter}</b>${clock()}</div><h1>${esc(S.themes[S.k])}</h1><p>${vote ? `Touche une réponse pour la refuser. Il faut ${needRule(S.voters - 1)}.` : 'Rien à voter pour toi ici.'}</p>
-    <div class="my">${S.rows.map((r) => { const x = S.players.find((y) => y.id === r.id), own = r.id === me.id, no = chk.no.includes(r.id), can = r.st === 'ok' && !own;
-      return `<${can ? `button data-ref="${esc(r.id)}" aria-pressed="${no}"` : 'div'} class="s-${no ? 'no' : r.st}">${creature(x?.seed || 1, x?.color)}<p><small>${own ? 'Toi' : esc(x?.name || '?')}${r.by ? `, <span class="by">visé par ${esc(r.by)}</span>` : ''}</small><b>${esc(r.w) || '...'}</b></p><span>${no ? 'Tu refuses' : r.st === 'ok' ? `<i data-no="${esc(r.id)}"></i>` : STATUS[r.st]}</span></${can ? 'button' : 'div'}>`; }).join('')}</div>
+    <div class="rws">${S.rows.map((r) => { const x = S.players.find((y) => y.id === r.id), own = r.id === me.id, no = chk.no.includes(r.id), can = r.st === 'ok' && !own;
+      return `<div class="rw"><div class="my" data-r="${esc(r.id)}"><${can ? `button data-ref="${esc(r.id)}" aria-pressed="${no}"` : 'div'} class="s-${no ? 'no' : r.st}">${creature(x?.seed || 1, x?.color)}<p><small>${own ? 'Toi' : esc(x?.name || '?')}${r.by ? `, <span class="by">visé par ${esc(r.by)}</span>` : ''}</small><b>${esc(r.w) || '...'}</b></p><span>${no ? 'Tu refuses' : r.st === 'ok' ? `<i data-no="${esc(r.id)}"></i>` : STATUS[r.st]}</span></${can ? 'button' : 'div'}><div class="rx" data-rx="${esc(r.id)}"></div></div>${own ? '' : `<button class="rbt" data-open="${esc(r.id)}" aria-expanded="${open === r.id}" aria-label="Réagir à la réponse de ${esc(x?.name || '?')}">${open === r.id ? '✕' : '😂'}</button>`}${open === r.id ? `<div class="emo">${EMOJIS.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')}</div>` : ''}</div>`; }).join('')}</div>
     <div class="sp"></div><div class="ft">${count()}<button class="${chk.ok ? '' : 'go'}" data-ok>${chk.ok ? 'Validé, on attend les autres' : chk.no.length ? 'Valider mes refus' : vote ? 'Tout est bon' : 'Suivant'}</button></div>`;
   },
   reveal: (p) => `${top(p)}${mine(p)}${place(p)}${boss() ? themes('Prochaine manche') : ''}<div class="sp"></div>${next(p)}`,

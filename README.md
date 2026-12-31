@@ -77,6 +77,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
+- Réactions du petit bac : émojis et limites dans `js/bac/react.js`. Pendant la vérification seulement, envoyées par paquets.
 - Petit bac : thèmes dans `js/bac/themes.js`, règles dans `js/bac/rules.js`. Les réponses à vérifier sont envoyées à Wikipédia et au Wiktionnaire, sans nom de joueur (`js/bac/lookup.js`).
 - `npm test` vérifie les règles des deux jeux, le format des questions et les contrastes des thèmes.
 - `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), jsQR (Apache 2.0), polices Bagel Fat One, Figtree, Caprasimo, Bricolage Grotesque, Tilt Neon et Outfit (OFL).

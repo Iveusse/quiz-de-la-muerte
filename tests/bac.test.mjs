@@ -55,3 +55,11 @@ test('vols', () => {
   assert.deepEqual(run({ a: st('b'), b: st('a') }), { a: ['miss', 0], b: ['miss', 0] });
   assert.deepEqual(run({ a: st('b'), b: st('c'), c: ok(800) }), { a: ['miss', 0], b: ['steal', 800], c: ['stolen', 0] });
 });
+test('réactions : comptées, et rien de bizarre ne passe', async () => {
+  const { addReactions, total, EMOJIS } = await import('../js/bac/react.js');
+  const g = { a: [{ w: 'Âne' }], b: [{ w: 'Bouc' }] };
+  assert.deepEqual(addReactions(g, 0, 'a', [['b', 0], ['b', 0], ['b', 2], ['a', 1], ['zz', 0], ['constructor', 0], ['b', 99], ['b', '<b>'], null, 'b'], 40), [['b', 0], ['b', 0], ['b', 2]]);
+  assert.deepEqual(g.b[0].rx, { 0: 2, 2: 1 }); assert.equal(total(g.b[0].rx), 3); assert.equal(g.a[0].rx, undefined);
+  assert.equal(addReactions(g, 0, 'a', [['b', 0], ['b', 0]], 1).length, 1); assert.deepEqual(addReactions(g, 0, 'a', 'x', 40), []);
+  assert.equal(EMOJIS.length, 10);
+});

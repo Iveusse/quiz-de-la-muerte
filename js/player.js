@@ -72,6 +72,8 @@ const fogLeft = () => (S.phase === 'question' && my()?.fog && S.q.reader !== me.
 const foggy = () => fogLeft() > 0;
 function tick() {
   if (Date.now() - last > 9000 !== !!app.querySelector('.lost')) draw();
+  // Celui qui mène retrouve son bouton Suivante à la fin du délai, sinon la partie sans chrono resterait en plan
+  if (S?.chef === me.id && S.phase === 'reveal' && !kept && !hit && my()?.tok && Date.now() > holdAt) { kept = true; draw(); }
   const hl = app.querySelector('[data-hold]'); if (hl) { const s = Math.ceil((holdAt - Date.now()) / 1000); hl.textContent = s > 0 ? `La partie t'attend encore ${s} s` : 'Fais vite, la partie peut avancer'; }
   const nx = app.querySelector('[data-next]');
   if (nx && S) {

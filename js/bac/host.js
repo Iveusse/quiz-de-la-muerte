@@ -5,6 +5,7 @@ import { pace } from '../pace.js';
 import { score, ranking, same, verdicts, settleSteals, refused, needed, needRule, pickThemes, pickLetter, MAX_PLAYERS, MAX_LEN, NB } from './rules.js';
 import { esc, pts, COLORS, store, shuffle, creature, petals, skull, stayAwake, FREE_PTS, TEAMS } from '../common.js';
 import { STATUS, HINT, spin, plural } from './ui.js';
+import { addReactions, chips, burst, total, RX_MAX } from './react.js';
 import { every, listen, onStop, nav, crewOf, chefOf } from '../life.js';
 import { teamPills, dot } from '../ui.js';
 import { teamTotals } from '../rules.js';
@@ -34,6 +35,7 @@ export function startHost(root, resume, table = null, from = null) {
     for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
   }
   G.boss = G.salon.boss;
+  G.fx = G.fx || []; G.fxs = G.fxs || 0; G.rxn = G.rxn || {}; G.rxAt = 0;
   G.mode = local ? 'table' : 'tv'; G.owner = local ? local.id : null;
   if (old && TIMED.includes(G.phase)) G.startedAt = Date.now();
   if (old && G.phase === 'reveal') G.nextAt = Date.now() + REVEAL_MS;
@@ -105,6 +107,12 @@ function onMsg(m) {
     G.votes[m.id] = { rev, ok: !!m.ok, no: [...new Set(m.no)].filter((id) => id !== m.id && G.grid[id]?.[G.k].st === 'ok') };
     if (!m.ok) allIn = 0; else if (!old?.ok) sfx.answer();
     draw(); soon();
+  } else if (m.t === 'rx' && G.phase === 'check' && m.n === G.n && m.k === G.k) {
+    const l = addReactions(G.grid, G.k, m.id, m.l, RX_MAX - (G.rxn[m.id] || 0)); if (!l.length) return;
+    G.rxn[m.id] = (G.rxn[m.id] || 0) + l.length; G.rxAt = Date.now();
+    for (const [to, e] of l) { if (G.players[to]) G.players[to].mocked = (G.players[to].mocked || 0) + 1; G.fx.push({ s: ++G.fxs, to, e, by: m.id }); }
+    G.fx = G.fx.slice(-14); draw(); soon();
+    if (!local) l.forEach(([to, e], i) => setTimeout(() => burst(app.querySelector(`[data-r="${CSS.escape(to)}"]`), e, p.name), i * 130));
   } else if (m.t === 'rdy' && G.phase === 'reveal' && m.n === G.n) {
     if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
@@ -123,7 +131,7 @@ function advance() {
   else if (free() && G.phase === 'check') closeTheme();
   else if (G.phase === 'podium') { mix(); start(); } // on rejoue, mêmes équipes et mêmes réglages
 }
-const blank = () => ({ score: 0, gain: 0, good: 0, time: 0, dups: 0, noes: 0, stole: false, loot: 0 });
+const blank = () => ({ score: 0, gain: 0, good: 0, time: 0, dups: 0, noes: 0, mocked: 0, stole: false, loot: 0 });
 const seenKey = () => (G.young ? 'pb-seen-j' : 'pb-seen'), seen = () => store.get(seenKey(), []);
 function mix() { G.next = pickThemes(themesOf(G.young), NB, [...seen(), ...G.next], shuffle); }
 function start() {
@@ -142,7 +150,7 @@ function next() {
   G.sheets = {}; G.votes = {}; G.grid = {}; G.unk = []; G.known = []; G.ready = {};
   G.phase = 'ready'; G.nextAt = Date.now() + SPIN_MS; sfx.question(); commit();
 }
-function begin(phase) { G.phase = phase; G.votes = {}; G.startedAt = Date.now(); allIn = 0; lastSecond = -1; commit(); }
+function begin(phase) { G.phase = phase; G.votes = {}; G.fx = []; G.fxs = G.fxs || 0; G.rxn = {}; G.rxAt = 0; G.startedAt = Date.now(); allIn = 0; lastSecond = -1; commit(); }
 
 // Fin de l'écriture : verdicts automatiques (lettre, doublons), puis un vote par thème
 function correct() {
@@ -216,7 +224,7 @@ function tick() {
   } else if (TIMED.includes(G.phase)) {
     const left = dur() - (now - G.startedAt), here = alive();
     if (!here.length || !here.every(acted)) allIn = 0; else if (!allIn) allIn = now;
-    if ((!free() && left <= (G.phase === 'write' ? -GRACE_MS : 0)) || (allIn && now - allIn > 700)) return G.phase === 'write' ? correct() : closeTheme();
+    if ((!free() && left <= (G.phase === 'write' ? -GRACE_MS : 0)) || (allIn && now - allIn > 700 && !laughing(now))) return G.phase === 'write' ? correct() : closeTheme();
     if (free()) return;
     const s = Math.max(0, Math.ceil(left / 1000));
     if (s !== lastSecond) { if (s <= (G.phase === 'write' ? 10 : 3) && s > 0) sfx.tick(); lastSecond = s; live(s); }
@@ -227,6 +235,8 @@ function tick() {
     if ((!free() && now >= G.nextAt) || all) next(); else live(Math.ceil((G.nextAt - now) / 1000));
   }
 }
+// Tout le monde a validé, mais ça chambre encore : on laisse le temps d'en profiter, sans traîner
+const laughing = (now) => G.phase === 'check' && now - G.rxAt < 2500 && now - allIn < 8000;
 function live(s) {
   if (local) return;
   const n = app.querySelector('[data-left]'); if (n && n.textContent !== String(s)) n.textContent = s;
@@ -241,12 +251,13 @@ function awards() {
   if (G.teams) { const b = ranking(list())[0]; if (b) out.unshift(['Meilleur joueur', b.name, pts(b.score) + ' points']); }
   if (thief?.loot) out.push(['Pickpocket', thief.name, pts(thief.loot) + ' points volés']);
   if (dup?.dups) out.push(['Télépathe', dup.name, plural(dup.dups, 'doublon')]);
+  const joke = by('mocked'); if (joke?.mocked) out.push(['Le plus chambré', joke.name, plural(joke.mocked, 'réaction')]);
   if (no?.noes) out.push(['Le plus culotté', no.name, plural(no.noes, 'réponse refusée', 'réponses refusées')]);
   return out;
 }
 const names = (ids) => ids.map((id) => G.players[id]?.name || '?').join(' et ');
 const thieves = (id) => names(Object.keys(G.grid).filter((x) => G.grid[x][G.k].st === 'steal' && G.grid[x][G.k].to === id));
-const cell = (c) => ({ w: c.w, st: c.st, pts: c.pts, by: c.by ? names(c.by) : '' });
+const cell = (c) => ({ w: c.w, st: c.st, pts: c.pts, by: c.by ? names(c.by) : '', rx: c.rx });
 // Doublons côte à côte, puis les cases vides à la fin
 const rows = () => { const o = { ok: 0, dup: 1, letter: 2, steal: 3, empty: 4 }; return ranking(list()).filter((p) => G.grid[p.id]).map((p) => ({ p, c: G.grid[p.id][G.k] })).sort((a, b) => o[a.c.st] - o[b.c.st] || (a.c.st === 'dup' ? same(a.c.w).localeCompare(same(b.c.w)) : 0)); };
 function state() {
@@ -255,7 +266,7 @@ function state() {
     game: 'bac', mode: G.mode, owner: G.owner, code: G.code, teams: G.teams, tms: tms(), phase: G.phase, n: G.n, k: G.k, rounds: G.rounds, secs: G.secs, young: !!G.young, free: free(), paused: !!G.paused, chef: c ? c.id : null, len: dur(), wait: REVEAL_MS,
     next: editable() ? G.next : [], themes: G.n >= 0 ? G.themes : [], letter: G.n >= 0 && G.phase !== 'ready' ? G.letter : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
-    rows: G.phase === 'check' ? rows().map(({ p, c: x }) => ({ id: p.id, w: x.w, st: x.st, by: thieves(p.id), u: x.st === 'ok' ? hint(x.w) : '', no: against(p.id), need: needed(others(p.id), sure(x.w)) })) : null,
+    rows: G.phase === 'check' ? rows().map(({ p, c: x }) => ({ id: p.id, w: x.w, st: x.st, by: thieves(p.id), u: x.st === 'ok' ? hint(x.w) : '', no: against(p.id), need: needed(others(p.id), sure(x.w)), rx: x.rx })) : null, fx: G.phase === 'check' ? G.fx : [],
     voters: alive().length,
     grid: show ? Object.fromEntries(Object.entries(G.grid).map(([id, a]) => [id, a.map(cell)])) : null,
     aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
@@ -301,7 +312,7 @@ const views = {
   check() {
     const r = rows();
     return `<header><span class="cy">Vérification, thème ${G.k + 1} sur ${NB}</span>${teamPills(G.teams, tms())}${round()}</header>${timer()}<h1 class="ckh"><b>${G.letter}</b><span>${esc(G.themes[G.k])}</span></h1>
-      <div class="ck ${r.length > 5 ? 'two' : ''} ${r.length > 10 ? 'many' : ''}">${r.map(({ p, c }) => { const no = against(p.id), out = c.st === 'ok' && refused(no, others(p.id), sure(c.w)); return `<div class="${c.st === 'ok' && !no ? 'h-' + hint(c.w) + ' ' : ''}s-${out ? 'no' : c.st}">${creature(p.seed, p.color)}<p><small>${esc(p.name)}${thieves(p.id) ? `, <span class="by">visé par ${esc(thieves(p.id))}</span>` : ''}</small><b>${esc(c.w) || '...'}</b></p><span>${c.st !== 'ok' ? STATUS[c.st] : out ? 'Refusée' : no ? `${no} refus sur ${needed(others(p.id), sure(c.w))}` : HINT[hint(c.w)]}</span></div>`; }).join('')}</div>
+      <div class="ck ${r.length > 5 ? 'two' : ''} ${r.length > 10 ? 'many' : ''}">${r.map(({ p, c }) => { const no = against(p.id), out = c.st === 'ok' && refused(no, others(p.id), sure(c.w)); return `<div class="${c.st === 'ok' && !no ? 'h-' + hint(c.w) + ' ' : ''}s-${out ? 'no' : c.st}" data-r="${esc(p.id)}">${creature(p.seed, p.color)}<p><small>${esc(p.name)}${thieves(p.id) ? `, <span class="by">visé par ${esc(thieves(p.id))}</span>` : ''}</small><b>${esc(c.w) || '...'}</b></p>${total(c.rx) ? `<div class="rx">${chips(c.rx, r.length > 10 ? 2 : 3)}</div>` : ''}<span>${c.st !== 'ok' ? STATUS[c.st] : out ? 'Refusée' : no ? `${no} refus sur ${needed(others(p.id), sure(c.w))}` : HINT[hint(c.w)]}</span></div>`; }).join('')}</div>
       <p class="cen">${G.len === QUICK_MS ? 'Rien à voter ici' : `Pas valable ? Refusez-la. Il faut ${needRule(alive().length - 1)}. <span class="cy nw">${alive().filter(acted).length} sur ${alive().length} ont validé</span>`}</p>`;
   },
   reveal() {

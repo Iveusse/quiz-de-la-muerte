@@ -17,6 +17,7 @@ export const RULES = {
     ['Les points', 'Mot valide : 500, plus jusqu\'à 500 si tu es rapide. Sans chrono, toujours 500.'],
     ['Les doublons', 'Même mot, même entre coéquipiers : zéro pour tous.'],
     ['Le vote', 'Touche un mot pour le refuser. Il faut plus de la moitié des autres, et un refus de plus si le mot est reconnu.'],
+    ['Chambrer', 'Touche 😂 à côté d\'une réponse, puis bombarde. Tout le monde le voit en direct.'],
     ['Le vol', 'Une fois par partie, au lieu de répondre, vole le mot d\'un autre. S\'il est valide, tu prends ses points.'],
     ['Pas d\'idée ?', 'Laisse vide, le thème est sauté.']] },
 };
