@@ -4,6 +4,7 @@ import { qrSvg, share, siteUrl } from './invite.js';
 import { openReport } from './report.js';
 import { setSound, soundOn, unlock } from './sound.js';
 import { RULES } from './regles.js';
+import { device, installed, showInstall } from './install.js';
 import { COFFEE, JEUX } from './config.js';
 
 export const others = () => window.open(JEUX, '_blank', 'noopener');
@@ -63,6 +64,7 @@ export function openMenu(c) {
     const s = sheet('Donner la main', `<p>Qui choisit les jeux et passe à la suite ?</p><div class="tg">${S.players.filter((p) => p.id !== me.id).map((p) => `<button type="button" data-to="${esc(p.id)}">${creature(p.seed, p.color)}<span>${esc(p.name)}</span></button>`).join('')}</div>`);
     s.el.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { s.close(); c.send('boss', { to: b.dataset.to }); }; });
   }, 'c');
+  if (device() && !installed()) add("Installer l'appli", () => showInstall(), 'b');
   add('Un souci, une idée ?', openReport, 'c');
   add('Mes autres jeux', others, 'c');
   if (COFFEE) add('Offrez-moi un café', coffee, 'c');

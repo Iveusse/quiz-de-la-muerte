@@ -5,6 +5,7 @@ import { openReport } from './report.js';
 import { showRules, looks, coffee, others } from './menu.js';
 import { COFFEE } from './config.js';
 import { scan } from './scan.js';
+import { offerInstall } from './install.js';
 import { joinTv } from './salon/tv.js';
 import * as salonHost from './salon/host.js';
 import * as salonPlayer from './salon/player.js';
@@ -58,4 +59,4 @@ function joinPage() {
 }
 if (params.has('stats')) showStats(app);
 else if (/^\d{4}$/.test(code || '')) join(code);
-else home();
+else { home(); offerInstall(); }
