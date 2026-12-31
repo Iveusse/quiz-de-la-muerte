@@ -7,7 +7,7 @@ export const RULES = {
     ['Passer la main', 'Dans le menu, celui qui commande peut donner la main à un autre.']] },
   quiz: { short: 'Réponds juste, et vite. Des surprises arrivent en route : bluff, duel, « Qui de nous ? ».', list: [
     ['Les points', 'Bonne réponse : 500, plus jusqu\'à 500 si tu es rapide. Erreur : 0. Sans chrono, toujours 500.'],
-    ['Avec une télé', 'La question est sur la télé, les réponses sur ton téléphone. Lève la tête !'],
+    ['Avec une télé', 'La question est sur la télé et sur les téléphones, ou seulement sur la télé. Celui qui commande choisit, même en cours de partie, dans le menu.'],
     ['Le lecteur', 'Un joueur lit la question à voix haute, les autres écoutent. Il gagne la moyenne de ceux qui trouvent.'],
     ['Qui de nous ?', 'Vote pour quelqu\'un. 500 points si tu es dans la majorité.'],
     ['Le duel', 'Choisis un adversaire, puis 4 questions rapides. Fais mieux que lui et tu prends ses points.'],

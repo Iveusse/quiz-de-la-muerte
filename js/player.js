@@ -99,7 +99,7 @@ function draw(force) {
   if (!joined) return;
   const lost = !!S && Date.now() - last > 9000, slow = !S && Date.now() - born > 7000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, slow, !!p, S?.tms, S?.phase === 'podium' && [S.chef, S.players.length], S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, kept, Object.keys(S?.hold || {}), S?.want, S?.ev, S?.free, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.paused]);
+  const k = JSON.stringify([lost, slow, !!p, S?.tms, S?.phase === 'podium' && [S.chef, S.players.length], S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, kept, Object.keys(S?.hold || {}), S?.want, S?.ontv, S?.ev, S?.free, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.paused]);
   if (!force && k === key) return; key = k;
   app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? waiting(S, code, slow) : (tricky(p) ? trick : S.mode === 'table' && table[S.phase] || views[S.phase])(p) + pass()}</div>${lost ? `<div class="net lost">${esc(lostText(S))}</div>` : ''}`;
   const ft = app.querySelector('.ft'), ps = app.querySelector('.pass'); if (ft && ps) ft.append(ps);

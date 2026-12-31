@@ -1,9 +1,9 @@
 import { store, shuffle } from '../common.js';
 import { themesOf } from '../bac/themes.js';
 import { pickThemes, NB } from '../bac/rules.js';
-// Réglages de tous les jeux, gardés sur l'appareil qui tient le salon
-export const OPTS = { young: [false, true], free: [false, true], count: [10, 20, 30], secs: [10, 15, 20, 30], fun: [true, false], aloud: [true, false], ontv: [true, false], rounds: [3, 5, 8, 10], bsecs: [45, 60, 90, 120] };
-const BASE = { young: false, free: false, count: 20, secs: 20, fun: true, aloud: true, ontv: true, rounds: 5, bsecs: 60 };
+// Réglages de tous les jeux, gardés sur l'appareil qui tient le salon. qtv : avec une télé, la question n'est que sur la télé
+export const OPTS = { young: [false, true], free: [false, true], count: [10, 20, 30], secs: [10, 15, 20, 30], fun: [true, false], aloud: [true, false], qtv: [false, true], rounds: [3, 5, 8, 10], bsecs: [45, 60, 90, 120] };
+const BASE = { young: false, free: false, count: 20, secs: 20, fun: true, aloud: true, qtv: false, rounds: 5, bsecs: 60 };
 export function loadSet() {
   const old = store.get('qm-set', {}), s = {};
   for (const k in BASE) s[k] = OPTS[k].includes(old[k]) ? old[k] : BASE[k];

@@ -120,7 +120,7 @@ function setPage() {
   const clock = seg('Chrono', (v) => (v === 0 ? 'data-k="free" data-v="true"' : `data-k="${sk}" data-v="${v}"`), [...(s.young ? [[0, 'Sans']] : []), ...OPTS[sk].map((v) => [v, v + ' s'])], free ? 0 : s[sk]);
   return `${backBar(GAMES[S.pick])}<div class="card"><p>${RULES[S.pick].short}</p><button type="button" data-full>Toutes les règles</button></div>
     ${opt('Niveau', 'young', (v) => (v ? '8-20 ans' : 'Adultes'))}${clock}
-    ${quiz ? `${opt('Questions', 'count', String)}${opt('Manches surprises', 'fun', yes)}${s.fun ? opt('Question lue à voix haute', 'aloud', yes) : ''}${S.mode === 'tv' ? opt('Question seulement sur la télé', 'ontv', yes) : ''}`
+    ${quiz ? `${S.mode === 'tv' ? opt("La question s'affiche", 'qtv', (v) => (v ? 'Télé seulement' : 'Partout')) : ''}${opt('Questions', 'count', String)}${opt('Manches surprises', 'fun', yes)}${s.fun ? opt('Question lue à voix haute', 'aloud', yes) : ''}`
     : `${opt('Manches', 'rounds', String)}<div class="nt"><p>Thèmes de la première manche</p>${s.next.map((x, i) => `<select data-th="${i}" aria-label="Thème ${i + 1}">${[...themesOf(s.young)].sort((a, b) => a.localeCompare(b, 'fr')).map((y) => `<option ${y === x ? 'selected' : ''} ${y !== x && s.next.includes(y) ? 'disabled' : ''}>${esc(y)}</option>`).join('')}</select>`).join('')}<button type="button" data-mix>Tirer 5 autres thèmes</button></div>`}
     <div class="sp"></div><div class="cmd"><button type="button" class="go" data-back>C'est réglé</button></div>`;
 }

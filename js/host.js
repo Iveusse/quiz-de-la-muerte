@@ -7,7 +7,7 @@ import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, petals, sk
 import { every, listen, onStop, nav, crewOf, chefOf } from './life.js';
 import { teamPills, flag, flagUrl } from './ui.js';
 import { level, smallest } from './salon/teams.js';
-import { isFree } from './salon/settings.js';
+import { isFree, saveSet } from './salon/settings.js';
 import { countGame } from './stats.js';
 import { newTally, addGame, totals, totalScreen } from './tally.js';
 import { sfx, unlock } from './sound.js';
@@ -28,7 +28,7 @@ export function startHost(root, resume, table = null, from = null) {
   const old = !from && resume && savedGame();
   G = old || { code: from.code, phase: 'ready', nextAt: Date.now() + 1e9, players: {}, order: 0, qs: [], n: -1, answers: {}, teams: from.teams, tally: from.tally, salon: from.salon };
   if (from) {
-    const s = G.salon.set; Object.assign(G, { count: s.count, secs: s.secs, fun: s.fun, aloud: s.aloud, ontv: s.ontv, young: s.young, free: isFree(s) });
+    const s = G.salon.set; Object.assign(G, { count: s.count, secs: s.secs, fun: s.fun, aloud: s.aloud, ontv: s.qtv, young: s.young, free: isFree(s) });
     for (const c of from.crew) { G.players[c.id] = { ...c, ...blank() }; G.order = Math.max(G.order, c.joined); }
   }
   G.boss = G.salon.boss;
@@ -120,6 +120,7 @@ function onMsg(m) {
   } else if (p && chef()?.id === m.id) {
     if (m.t === 'salon') salon();
     else if (m.t === 'boss' && G.players[m.to]) { G.boss = m.to; draw(); soon(); }
+    else if (m.t === 'ontv') { G.ontv = G.salon.set.qtv = !!m.v; saveSet(G.salon.set); commit(); } // changé en pleine partie, gardé pour les suivantes
     else if (m.t === 'pause' && G.phase === 'reveal') ctl('pause');
     else if (m.t === 'go' && m.phase === G.phase && m.n === G.n) advance();
   }
@@ -287,7 +288,7 @@ function state() {
   const q = cur(), c = chef(), show = G.phase === 'reveal', timed = TIMED.includes(G.phase);
   return {
     game: 'quiz', mode: G.mode, owner: G.owner, code: G.code, paused: !!G.paused, note: (show && q.note) || '', wait: waitMs(), aw: G.phase === 'podium' ? awards() : [], tot: G.phase === 'podium' && G.tally.n ? { n: G.tally.n, l: totals(G.tally) } : null,
-    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, ontv: G.mode === 'tv' && G.ontv !== false, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
+    phase: G.phase, count: G.count, fun: G.fun, aloud: G.aloud, ontv: G.mode === 'tv' && !!G.ontv, young: !!G.young, free: free(), teams: G.teams, tms: tms(), len: dur(), ev: show ? G.ev : [], n: G.n, total: G.qs.length || G.count, secs: G.secs, chef: c ? c.id : null,
     left: timed ? Math.max(0, dur() - (Date.now() - G.startedAt)) : show && !G.paused ? Math.max(0, G.nextAt - Date.now()) : 0,
     q: q && (timed || show) ? {
       kind: q.kind, img: q.img || null, text: G.phase === 'pick' ? '' : q.text, theme: q.theme, level: q.level || 0, reader: q.reader || null, duel: q.duel || null, rush: q.rush && G.phase !== 'pick' ? q.rush.map((x) => ({ text: x.text, opts: x.opts, ok: x.ok })) : null, res: show ? q.res || null : null,

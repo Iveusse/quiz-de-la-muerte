@@ -53,6 +53,7 @@ export function openMenu(c) {
   const { S, me, code, engine } = c, chef = S?.chef === me.id, salon = !S || S.game === 'salon', items = [];
   const add = (label, run, cls = '') => items.push([label, run, cls]);
   if (chef && !salon) add('Revenir au salon', () => (S.phase === 'podium' ? c.send('salon') : confirm('Revenir au salon ?', "La partie en cours s'arrête pour tout le monde, et ses points ne comptent pas.", 'Arrêter la partie', () => c.send('salon'))));
+  if (chef && S.game === 'quiz' && S.mode === 'tv' && S.phase !== 'podium') add(S.ontv ? 'Question aussi sur les téléphones' : 'Question seulement sur la télé', () => c.send('ontv', { v: !S.ontv }));
   if (chef && salon) add('Changer les équipes', () => c.teams());
   add("Inviter quelqu'un", () => invite(code));
   add('Voir les règles', () => showRules(S?.game), 'b');
