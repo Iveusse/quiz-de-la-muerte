@@ -2,7 +2,7 @@ import { $, skull, store, applyTheme } from './common.js';
 import { stopAll, nav } from './life.js';
 import { countVisit, showStats } from './stats.js';
 import { openReport } from './report.js';
-import { showRules, looks, coffee } from './menu.js';
+import { showRules, looks, coffee, others } from './menu.js';
 import { COFFEE } from './config.js';
 import { scan } from './scan.js';
 import { joinTv } from './salon/tv.js';
@@ -41,11 +41,11 @@ function home() {
   dress('quiz'); document.body.className = 'home';
   app.innerHTML = `<main class="ph start">${top}<div class="sp"></div><div class="hero">${skull()}<h1>Jeux de <span>la muerte</span></h1></div><p>À plusieurs, chacun sur son téléphone</p><div class="sp"></div>
     <div class="gm" role="group" aria-label="Cet écran est"><button type="button" data-tvm="" aria-pressed="${!tv}">Je joue ici</button><button type="button" data-tvm="1" aria-pressed="${tv}">Cet écran est la télé</button></div>
-    <button class="go" id="new">Ouvrir un salon</button><button id="join">Rejoindre un salon</button>${saved ? `<button id="old">Reprendre le salon ${saved[1].code}</button>` : ''}</main>`;
+    <button class="go" id="new">Ouvrir un salon</button><button id="join">Rejoindre un salon</button>${saved ? `<button id="old">Reprendre le salon ${saved[1].code}</button>` : ''}<button type="button" class="tx" id="oj">Mes autres jeux</button></main>`;
   tools();
   app.querySelectorAll('[data-tvm]').forEach((b) => { b.onclick = () => { tv = !!b.dataset.tvm; home(); }; });
   $('#new').onclick = () => { if (tv) document.documentElement.requestFullscreen?.().catch(() => {}); open('salon', (m) => (tv ? m.startHost(app) : m.startTable(app))); };
-  $('#join').onclick = joinPage;
+  $('#join').onclick = joinPage; $('#oj').onclick = others;
   if (saved) $('#old').onclick = () => open(saved[0], (m) => (saved[1].mode === 'table' ? m.startTable : m.startHost)(app, true));
 }
 const tools = () => { $('#ru').onclick = () => showRules(); $('#lk').onclick = () => looks(true); $('#rp').onclick = openReport; if (COFFEE) $('#cf').onclick = coffee; };

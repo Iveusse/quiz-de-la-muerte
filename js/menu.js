@@ -4,8 +4,9 @@ import { qrSvg, share, siteUrl } from './invite.js';
 import { openReport } from './report.js';
 import { setSound, soundOn, unlock } from './sound.js';
 import { RULES } from './regles.js';
-import { COFFEE } from './config.js';
+import { COFFEE, JEUX } from './config.js';
 
+export const others = () => window.open(JEUX, '_blank', 'noopener');
 export const coffee = () => window.open(COFFEE, '_blank', 'noopener');
 
 // Fenêtre plein écran, fermée d'elle-même si on change de jeu
@@ -62,6 +63,7 @@ export function openMenu(c) {
     s.el.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { s.close(); c.send('boss', { to: b.dataset.to }); }; });
   }, 'c');
   add('Un souci, une idée ?', openReport, 'c');
+  add('Mes autres jeux', others, 'c');
   if (COFFEE) add('Offrez-moi un café', coffee, 'c');
   const s = sheet('Menu', `<div class="ml">${items.map(([l, , k], i) => `<button type="button" class="${k}" data-m="${i}">${l}</button>`).join('')}</div><div class="sp"></div><button type="button" class="qt1" data-q>Quitter le salon</button>`);
   s.el.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { s.close(); items[+b.dataset.m][1](); }; });

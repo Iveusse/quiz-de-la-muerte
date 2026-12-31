@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9e4f7">
+<meta name="robots" content="noindex">
+<title>Les jeux d'Iveusse</title>
+<link rel="icon" type="image/png" href="../icons/icon-32.png">
+<!-- Page commune à toutes les applis : elles ouvrent /jeux/?de=<id>, et le jeu d'où on vient est masqué.
+     Ajouter un jeu : copier un <a class="j">, lui donner un data-id. Doit rester lisible par Chrome 69 (télé). -->
+<style>
+@font-face{font-family:Bagel;src:url(../vendor/bagel.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Outfit;font-weight:100 900;src:url(../vendor/outfit.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4f7;color:#1b1035;font:500 18px/1.4 Outfit,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:36px 18px 48px}
+h1{font:400 40px/1.1 Bagel,Outfit,sans-serif;margin:0 0 6px}
+main>p{margin:0 0 24px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));grid-gap:16px}
+.j{display:flex;align-items:center;min-height:148px;padding:18px;border-radius:26px;color:inherit;text-decoration:none;background:var(--b);color:var(--c)}
+.j[hidden]{display:none}
+.j:hover{transform:translateY(-3px)}.j:active{transform:none}
+.j:focus{outline:4px solid #1b1035;outline-offset:3px}
+.j img,.j svg{width:92px;height:92px;border-radius:22px;flex:none;margin-right:16px;display:block}
+.j h2{font:400 24px/1.15 Bagel,Outfit,sans-serif;margin:0 0 4px}
+.j p{margin:0;font-size:17px;line-height:1.35}
+.j b{display:block;font-weight:700;font-size:15px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Les jeux d'Iveusse</h1>
+<p>Gratuits, sans pub, ils s'ouvrent dans le navigateur.</p>
+<div class="g">
+
+<a class="j" data-id="quiz" href="https://iveusse.github.io/quiz-de-la-muerte/" style="--b:#a5147a;--c:#fff">
+<img src="../icons/icon-192.png" alt="">
+<div><h2>Jeux de la muerte</h2><p>Quiz et petit bac, chacun sur son téléphone.</p><b>De 2 à 16 joueurs, avec ou sans télé</b></div></a>
+
+<a class="j" data-id="canape-cup" href="https://canape-cup.y-penfornis.workers.dev/" style="--b:#ffc531;--c:#14213d">
+<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#6fc3bb"/><path d="M0 200L70 90h60l70 110z" fill="#34456b"/><path d="M0 200L70 90h8L22 200zM200 200L130 90h-8l56 110z" fill="#fff"/><g transform="translate(24 30) scale(.76)"><rect x="4" y="110" width="40" height="64" rx="13" fill="#14213d"/><rect x="156" y="110" width="40" height="64" rx="13" fill="#14213d"/><path d="M36 84V46q0-14 17-14t17 14v38zM130 84V46q0-14 17-14t17 14v38z" fill="#f0b35c" stroke="#a8622a" stroke-width="5"/><circle cx="100" cy="46" r="31" fill="#fff"/><path d="M92 16h16v60H92zM24 96q0-28 28-28h96q28 0 28 28v36q0 28-28 28H52q-28 0-28-28z" fill="#ff5a3c"/><rect x="34" y="142" width="132" height="16" rx="8" fill="#e9eef2"/><circle cx="100" cy="112" r="20" fill="#fff"/></g></svg>
+<div><h2>Canapé Cup</h2><p>La course sur la télé, ton téléphone sert de volant.</p><b>De 1 à 4 joueurs, il faut une télé ou un ordinateur</b></div></a>
+
+<a class="j" data-id="oche" href="https://oche.y-penfornis.workers.dev/" style="--b:#0d1320;--c:#eef2f8">
+<svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" fill="#1b2538"/><circle cx="256" cy="256" r="176" fill="none" stroke="#c8f031" stroke-width="28"/><circle cx="256" cy="256" r="104" fill="none" stroke="#eef2f8" stroke-width="22"/><circle cx="256" cy="256" r="36" fill="#c8f031"/></svg>
+<div><h2>Oche</h2><p>Le compteur pour vos vraies parties de fléchettes, avec les stats.</p><b>Entre amis, par équipe</b></div></a>
+
+<a class="j" data-id="darts" href="https://iveusse.github.io/DartsOfFun/" style="--b:#3a2518;--c:#ffe9c2">
+<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#120d0a"/><circle cx="86" cy="114" r="68" fill="#f3e2c0"/><path d="M86 114L62 50a68 68 0 0148 0zM86 114l64-24a68 68 0 010 48zM86 114l24 64a68 68 0 01-48 0zM86 114l-64 24a68 68 0 010-48z" fill="#1d1511"/><circle cx="86" cy="114" r="42" fill="none" stroke="#c8372d" stroke-width="8"/><circle cx="86" cy="114" r="15" fill="#2f8f4e"/><circle cx="86" cy="114" r="7" fill="#c8372d"/><path d="M86 114l46-46" stroke="#d7dde5" stroke-width="5" stroke-linecap="round"/><path d="M122 78l26-26" stroke="#f2c14e" stroke-width="15" stroke-linecap="round"/><path d="M146 54l8-32 14 10 10 14-32 8z" fill="#ff5a3c"/></svg>
+<div><h2>Darts of Fun</h2><p>Les fléchettes en 3D, au doigt, contre des piliers de bar.</p><b>1 joueur, sur téléphone ou ordinateur</b></div></a>
+
+</div>
+</main>
+<script>
+var de=/[?&]de=([a-z-]+)/.exec(location.search),j=de&&document.querySelector('[data-id="'+de[1]+'"]');
+if(j)j.hidden=true;
+</script>
+</body>
+</html>
