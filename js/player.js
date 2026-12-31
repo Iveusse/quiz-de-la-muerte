@@ -1,6 +1,6 @@
 import { saw, mineText } from './vu.js';
 import { flag } from './ui.js';
-import { RUSH_N, RUSH_MS } from './rules.js';
+import { RUSH_N, RUSH_MS, fogMs } from './rules.js';
 import { openRoom } from './net.js';
 import { startHost } from './host.js';
 import { every, listen, onStop, nav } from './life.js';
@@ -55,6 +55,7 @@ function onState(s) {
   last = Date.now(); S = s; if (fresh) { scrollTo(0, 0); isNew(); }
   if (TIMED.includes(s.phase) && fresh) { t0 = performance.now() - (s.len - s.left); mine = null; draft = ''; badSeen = 0; rush = []; flash = null; rt0 = performance.now(); }
   if (fresh) { hit = null; kept = false; }
+  if (fresh && s.phase === 'question' && foggy()) navigator.vibrate?.([120, 80, 120]);
   if (s.phase === 'reveal') holdAt = Date.now() + (s.hold?.[me.id] || 0);
   // On retient ce qui est passé à l'écran, pour ne pas retomber dessus dans un autre salon
   if (fresh && s.q && s.phase === 'reveal') saw(...(s.q.rush ? s.q.rush.map((x) => x.text) : [s.q.text + (s.q.img ? ' ' + s.q.img : '')]));
@@ -64,9 +65,11 @@ function onState(s) {
   if (s.phase === 'reveal' && fresh && my()?.gain) navigator.vibrate?.(80);
   draw();
 }
-const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'], FOG_MS = 4000;
+const TIMED = ['pick', 'rush', 'read', 'bluff', 'question', 'vote'];
 const left = () => S.free ? 1e9 : S.len - (performance.now() - t0);
-const foggy = () => S.phase === 'question' && my()?.fog && performance.now() - t0 < FOG_MS;
+// Question lue à voix haute : elle est déjà connue quand les réponses arrivent
+const fogLeft = () => (S.phase === 'question' && my()?.fog && S.q.reader !== me.id ? fogMs(S.q.kind === 'reader' ? 0 : S.q.text.length, S.free ? 0 : S.len) - (performance.now() - t0) : 0);
+const foggy = () => fogLeft() > 0;
 function tick() {
   if (Date.now() - last > 9000 !== !!app.querySelector('.lost')) draw();
   const hl = app.querySelector('[data-hold]'); if (hl) { const s = Math.ceil((holdAt - Date.now()) / 1000); hl.textContent = s > 0 ? `La partie t'attend encore ${s} s` : 'Fais vite, la partie peut avancer'; }
@@ -84,7 +87,7 @@ function tick() {
     if (l <= 0 && !S.free) rushAnswer(-1);
   }
   const pa = app.querySelector('.pa'); if (pa) pa.classList.toggle('fog', !!foggy());
-  const fb = app.querySelector('.fogby'); if (fb) fb.hidden = !foggy();
+  const fb = app.querySelector('.fogby'); if (fb) { fb.hidden = !foggy(); const s = Math.ceil(fogLeft() / 1000), n = fb.querySelector('span'); if (n.textContent !== String(s)) n.textContent = s; }
   const s = Math.max(0, Math.ceil(left() / 1000)), n = app.querySelector('[data-left]');
   if (n && n.textContent !== String(s)) { n.textContent = s; app.querySelectorAll('.bar i').forEach((b, i, l) => b.classList.toggle('on', i < Math.ceil(((s * 1000) / S.len) * l.length))); }
   if (left() <= 0 && S.phase === 'bluff' && !mine && draft.trim()) lie();
@@ -159,7 +162,7 @@ const trick = (p) => {
   const q = S.q, right = q.reader === me.id || (q.res ? p.gain > 0 : q.rush ? net(p) > 0 : p.a === S.ok), t = hit ? targets(hit) : [];
   return `${top(p)}${hit ? '' : `<div class="tres ${right ? 'good' : 'bad'}">${react(p, right)}<h1>${right ? 'Bien joué !' : 'Raté !'}</h1><span class="n">${signed(net(p))}</span></div>`}${hit || q.res || q.rush || right ? '' : `<p>C'était ${LETTERS[S.ok]}, ${esc(q.opts[S.ok])}</p>`}
     <div class="blow full">${hit ? `<h1>${hit === 'steal' ? 'Tu voles qui ?' : 'Tu embrumes qui ?'}</h1><div class="tg ${t.length > 8 ? 'many' : ''}">${t.map((x) => `<button data-to="${esc(x.id)}">${creature(x.seed, x.color)}<span>${esc(x.name)}${hit === 'steal' ? `<small>${pts(x.score)}</small>` : ''}</span></button>`).join('')}</div>`
-    : `<h1>Tu as un coup bas !</h1><div class="cbs">${targets('steal').length ? '<button data-hit="steal"><b>Voler 300 points</b><small>Tu les prends à qui tu veux</small></button>' : ''}${targets('fog').length ? '<button data-hit="fog"><b>Embrumer un écran</b><small>Ses réponses sont floues 4 secondes à la prochaine question</small></button>' : ''}</div>`}</div>
+    : `<h1>Tu as un coup bas !</h1><div class="cbs">${targets('steal').length ? '<button data-hit="steal"><b>Voler 300 points</b><small>Tu les prends à qui tu veux</small></button>' : ''}${targets('fog').length ? '<button data-hit="fog"><b>Embrumer un écran</b><small>Ses réponses sont bloquées au début de la prochaine question</small></button>' : ''}</div>`}</div>
     <div class="sp"></div><p class="cen" data-hold></p>${hit ? '<button data-hit="">Retour</button>' : '<button data-keep>Le garder pour plus tard</button>'}`;
 };
 // Sans chrono, celui qui a lancé peut avancer si quelqu'un traîne
@@ -184,7 +187,7 @@ const views = {
   vote: (p) => { const who = S.q.kind === 'who'; return `${top(p)}${clock()}<p class="cy">${who ? 'Qui de nous ? Vote comme la majorité : +500' : 'Où est la vérité ? +750'}</p>${S.ontv ? up() : `<h1>${esc(S.q.text)}</h1>`}
     <div class="pa vo">${S.q.opts.map((o, i) => { const own = !who && o.by.includes(me.id); return `<button data-i="${i}" class="opt ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine || own ? 'disabled' : ''}>${who ? creature(o.seed, o.color) : ''}<span>${esc(o.label)}${own ? ' (ton bluff)' : ''}</span></button>`; }).join('')}</div>${count()}`; },
   question: (p) => S.q.reader === me.id ? `${top(p)}${clock()}<p class="cy">Tu peux relire, mais pas souffler</p><h1 class="lect">${esc(S.q.text)}</h1><div class="ro">${S.q.opts.map((o, i) => `<p class="o${i}"><b>${LETTERS[i]}</b> ${esc(o)}</p>`).join('')}</div><div class="sp"></div>${count()}` : `${top(p)}${clock()}
-    <p class="cy">${esc(S.q.theme)}, ${LEVELS[S.q.level].toLowerCase()}</p>${S.q.kind === 'reader' ? `<h1>Question lue par ${esc(S.players.find((x) => x.id === S.q.reader)?.name || '')}</h1>` : S.ontv ? up() : `<h1>${esc(S.q.text)}</h1>${flag(S.q.img)}`}${p.fog ? `<p class="fogby alert" hidden>${esc(p.fog)} t'a embrumé !</p>` : ''}
+    <p class="cy">${esc(S.q.theme)}, ${LEVELS[S.q.level].toLowerCase()}</p>${S.q.kind === 'reader' ? `<h1>Question lue par ${esc(S.players.find((x) => x.id === S.q.reader)?.name || '')}</h1>` : S.ontv ? up() : `<h1>${esc(S.q.text)}</h1>${flag(S.q.img)}`}${p.fog ? `<div class="fogby" hidden><b>${esc(p.fog)} t'a embrumé\u00a0!</b><p>Tu réponds dans <span></span> s</p></div>` : ''}
     <div class="pa">${S.q.opts.map((o, i) => `<button data-i="${i}" class="opt o${i} ${mine ? (mine.i === i ? 'sel' : 'dim') : ''}" ${mine ? 'disabled' : ''}><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>${S.mode === 'table' ? count() : ''}`,
   reveal: (p) => {
     if (S.q.res) return `${top(p)}<div class="mid res ${p.gain ? 'good' : 'bad'}">${react(p, p.gain)}<h1>${verdict(p)}</h1><div class="huge">${p.gain ? '+' + pts(p.gain) : 0}</div><p>Regarde la télé, ça va parler.</p></div>${blow(p)}${next(p)}`;

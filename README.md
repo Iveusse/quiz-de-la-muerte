@@ -40,7 +40,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
   - **Qui de nous ?** (5e, 15e...) : chacun vote pour un joueur, 500 points si on vote comme la majorité.
   - **Le duel** (7e, 17e...) : chacun choisit un adversaire, puis 4 questions de 8 secondes, chacun à son rythme. Si on fait mieux que lui, on prend les points qu'il vient de gagner (300 de son total s'il a tout raté).
   - **Le bluff** (10e, 20e...) : chacun invente une fausse réponse, puis on vote. 750 points pour la vérité, 250 par joueur piégé.
-- **Coup bas** : toutes les 3 bonnes réponses d'affilée, on peut voler 300 points ou embrumer l'écran d'un joueur pendant 4 secondes.
+- **Coup bas** : toutes les 3 bonnes réponses d'affilée, on peut voler 300 points ou embrumer l'écran d'un joueur au début de la question suivante : le temps de la lire, puis 5 secondes de blocage (`fogMs`).
 - Après chaque réponse : une explication, puis la question suivante arrive toute seule au bout de 15 secondes, ou 30 après un vote (`REVEAL_MS` et `TALK_MS` dans `js/host.js`), ou plus tôt si celui qui commande passe à la suite ou si tout le monde est prêt.
 - Les questions déjà vues sur l'écran de la télé passent en dernier.
 

@@ -60,3 +60,8 @@ test('coup bas : la partie attend, sauf si on l\'a déjà laissé passer', async
   assert.equal(hitWait({ tok: 0 }, false), 0); assert.equal(hitWait({ tok: 1 }, true), HIT_NEW_MS); assert.equal(hitWait({ tok: 1, lazy: true }, true), HIT_NEW_MS);
   assert.equal(hitWait({ tok: 1 }, false), HIT_KEPT_MS); assert.equal(hitWait({ tok: 1, lazy: true }, false), 0);
 });
+test('brume : elle dure plus longtemps que la lecture de la question', async () => {
+  const { fogMs, FOG_MS } = await import('../js/rules.js');
+  for (const n of [20, 60, 110]) assert.ok(fogMs(n, 20000) - n * 40 >= 4500, String(n));
+  assert.equal(fogMs(0, 20000), FOG_MS); assert.equal(fogMs(60, 10000), 6000); assert.equal(fogMs(60, 0), 9000);
+});

@@ -67,6 +67,9 @@ export function bluffOptions(lies, answers, shuffle) {
 export const TRUTH_PTS = 750, TRAP_PTS = 250, WHO_PTS = 500, STEAL_PTS = 300;
 // Coups bas : temps laissé pour s'en servir avant la suite. Plus long quand il vient d'être gagné, rien si on l'a laissé passer.
 export const HIT_NEW_MS = 12000, HIT_KEPT_MS = 7000;
+// Brume : le temps de lire la question, puis 5 vraies secondes de gêne. Jamais plus de 60 % du chrono.
+export const FOG_MS = 5000;
+export const fogMs = (chars, len) => Math.min(FOG_MS + (chars ? Math.min(5000, Math.max(2000, 1000 + chars * 50)) : 0), len > 0 ? len * 0.6 : Infinity);
 export const hitWait = (p, fresh) => (!p.tok ? 0 : fresh ? HIT_NEW_MS : p.lazy ? 0 : HIT_KEPT_MS);
 export function bluffScores(opts, votes) {
   const gain = {};

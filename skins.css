@@ -119,3 +119,5 @@ input, .ph input, .mn input, .rep textarea, .rep input[type=email] { color: var(
 .cbs { display: grid; gap: 12px; } .cbs button { display: grid; gap: 4px; padding: 14px 12px; min-height: 84px; text-align: center; } .cbs b { font-size: 21px; } .cbs small { font-size: 16px; font-weight: 500; line-height: 1.25; }
 .blow.full .tg small { font-size: 15px; } .tg.many { grid-template-columns: repeat(4, 1fr); gap: 7px; } .tg.many .crea { width: 28px; height: 31px; } .tg.many button { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; border-radius: 14px; font-size: 14px; text-align: center; } .tg.many span { max-width: 100%; }
 .tv .hold { text-align: center; font-size: 2.6rem; font-weight: 700; color: var(--hl); }
+.ph .fogby { position: fixed; left: 28px; right: 28px; bottom: 26vh; z-index: 2; padding: 20px 16px; border-radius: 22px; text-align: center; background: rgb(20 4 32 / .9); color: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .45); pointer-events: none; } .ph .fogby[hidden] { display: none; }
+.fogby b { font-size: 23px; } .fogby p { font-size: 18px; margin: 6px 0 0; } .fogby span { font-weight: 800; }
