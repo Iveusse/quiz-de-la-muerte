@@ -12,7 +12,7 @@ export const RULES = {
     ['Qui de nous ?', 'Vote pour quelqu\'un. 500 points si tu es dans la majorité.'],
     ['Le duel', 'Choisis un adversaire, puis 4 questions rapides. Fais mieux que lui et tu prends ses points.'],
     ['Le bluff', 'Invente une fausse réponse. 750 points si tu trouves la vraie, 250 par joueur piégé.'],
-    ['Le coup bas', '3 bonnes réponses de suite : vole 300 points à quelqu\'un ou embrume son écran.']] },
+    ['Le coup bas', '3 bonnes réponses de suite : vole 300 points à quelqu\'un ou embrume son écran. La partie t\'attend quelques secondes, et tu peux le garder pour plus tard.']] },
   bac: { short: 'Une lettre, 5 thèmes, un mot par thème. Si deux joueurs écrivent le même mot, il vaut zéro pour les deux.', list: [
     ['Les points', 'Mot valide : 500, plus jusqu\'à 500 si tu es rapide. Sans chrono, toujours 500.'],
     ['Les doublons', 'Même mot, même entre coéquipiers : zéro pour tous.'],

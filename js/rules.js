@@ -65,6 +65,9 @@ export function bluffOptions(lies, answers, shuffle) {
   return shuffle(out);
 }
 export const TRUTH_PTS = 750, TRAP_PTS = 250, WHO_PTS = 500, STEAL_PTS = 300;
+// Coups bas : temps laissé pour s'en servir avant la suite. Plus long quand il vient d'être gagné, rien si on l'a laissé passer.
+export const HIT_NEW_MS = 12000, HIT_KEPT_MS = 7000;
+export const hitWait = (p, fresh) => (!p.tok ? 0 : fresh ? HIT_NEW_MS : p.lazy ? 0 : HIT_KEPT_MS);
 export function bluffScores(opts, votes) {
   const gain = {};
   for (const [id, i] of Object.entries(votes)) {

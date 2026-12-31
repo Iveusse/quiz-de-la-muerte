@@ -10,7 +10,7 @@ import { bindBar } from './menu.js';
 import { probe } from './report.js';
 import { esc, pts, LETTERS, LEVELS, creature, petals, isNew, stayAwake, signed, loadMe } from './common.js';
 
-let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, born = 0, nextAt = 0, draft = '', badSeen = 0, hit = null, rush = [], rt0 = 0, flash = null;
+let app, room, code, me, S = null, joined = false, last = 0, t0 = 0, mine = null, key = '', engine = null, born = 0, nextAt = 0, holdAt = 0, draft = '', badSeen = 0, hit = null, kept = false, rush = [], rt0 = 0, flash = null;
 
 // On arrive toujours du salon : le nom est déjà connu
 export function startPlayer(root, c, auto = true) {
@@ -54,7 +54,8 @@ function onState(s) {
   const fresh = !S || S.phase !== s.phase || S.n !== s.n;
   last = Date.now(); S = s; if (fresh) { scrollTo(0, 0); isNew(); }
   if (TIMED.includes(s.phase) && fresh) { t0 = performance.now() - (s.len - s.left); mine = null; draft = ''; badSeen = 0; rush = []; flash = null; rt0 = performance.now(); }
-  if (fresh) hit = null;
+  if (fresh) { hit = null; kept = false; }
+  if (s.phase === 'reveal') holdAt = Date.now() + (s.hold?.[me.id] || 0);
   // On retient ce qui est passé à l'écran, pour ne pas retomber dessus dans un autre salon
   if (fresh && s.q && s.phase === 'reveal') saw(...(s.q.rush ? s.q.rush.map((x) => x.text) : [s.q.text + (s.q.img ? ' ' + s.q.img : '')]));
   // Bluff refusé car trop proche de la vérité : on rouvre la saisie
@@ -68,6 +69,7 @@ const left = () => S.free ? 1e9 : S.len - (performance.now() - t0);
 const foggy = () => S.phase === 'question' && my()?.fog && performance.now() - t0 < FOG_MS;
 function tick() {
   if (Date.now() - last > 9000 !== !!app.querySelector('.lost')) draw();
+  const hl = app.querySelector('[data-hold]'); if (hl) { const s = Math.ceil((holdAt - Date.now()) / 1000); hl.textContent = s > 0 ? `La partie t'attend encore ${s} s` : 'Fais vite, la partie peut avancer'; }
   const nx = app.querySelector('[data-next]');
   if (nx && S) {
     const ms = Math.max(0, nextAt - Date.now()), r = S.players.filter((p) => p.r).length;
@@ -92,9 +94,9 @@ function draw(force) {
   if (!joined) return;
   const lost = !!S && Date.now() - last > 9000, slow = !S && Date.now() - born > 7000, p = my();
   // On ne redessine que si l'écran change, pour ne jamais perdre un appui
-  const k = JSON.stringify([lost, slow, !!p, S?.tms, S?.phase === 'podium' && [S.chef, S.players.length], S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, S?.ev, S?.free, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.paused]);
+  const k = JSON.stringify([lost, slow, !!p, S?.tms, S?.phase === 'podium' && [S.chef, S.players.length], S?.phase, S?.n, mine, rush.length, flash, S?.chef === me.id, p?.score, p?.rank, p?.r, p?.tok, p?.bad, hit, kept, Object.keys(S?.hold || {}), S?.want, S?.ev, S?.free, S?.phase === 'reveal' && S.players.map((x) => [x.score, x.fog, x.robbed]), p?.color, S?.paused]);
   if (!force && k === key) return; key = k;
-  app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? waiting(S, code, slow) : (S.mode === 'table' && table[S.phase] || views[S.phase])(p) + pass()}</div>${lost ? `<div class="net lost">${esc(lostText(S))}</div>` : ''}`;
+  app.innerHTML = `<div class="ph ${S?.phase || ''}">${!S || !p ? waiting(S, code, slow) : (tricky(p) ? trick : S.mode === 'table' && table[S.phase] || views[S.phase])(p) + pass()}</div>${lost ? `<div class="net lost">${esc(lostText(S))}</div>` : ''}`;
   const ft = app.querySelector('.ft'), ps = app.querySelector('.pass'); if (ft && ps) ft.append(ps);
   app.querySelectorAll('[data-ru]').forEach((b) => { b.onclick = () => rushAnswer(+b.dataset.ru); });
   bindBar(app, () => ({ S, me, code, engine, hi, send: (t, x) => room.send('msg', { t, id: me.id, ...x }) }));
@@ -104,7 +106,9 @@ function draw(force) {
   const inp = app.querySelector('#lie'); if (inp) { inp.value = draft; inp.oninput = () => { draft = inp.value; }; app.querySelector('form').onsubmit = (e) => { e.preventDefault(); lie(); }; }
   const ok = app.querySelector('[data-read]'); if (ok) ok.onclick = () => { ok.disabled = true; setTimeout(() => { ok.disabled = false; }, 1500); room.send('msg', { t: 'read', id: me.id, n: S.n }); };
   app.querySelectorAll('[data-hit]').forEach((b) => { b.onclick = () => { hit = b.dataset.hit || null; draw(); }; });
-  app.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { room.send('msg', { t: 'hit', id: me.id, n: S.n, k: hit, to: b.dataset.to }); hit = null; draw(true); }; });
+  const kp = app.querySelector('[data-keep]'); if (kp) kp.onclick = () => { kept = true; hit = null; room.send('msg', { t: 'keep', id: me.id, n: S.n }); draw(); scrollTo(0, 0); };
+  const us = app.querySelector('[data-use]'); if (us) us.onclick = () => { kept = false; draw(); scrollTo(0, 0); };
+  app.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { room.send('msg', { t: 'hit', id: me.id, n: S.n, k: hit, to: b.dataset.to }); hit = null; kept = true; draw(true); scrollTo(0, 0); }; });
   app.querySelectorAll('[data-duel]').forEach((b) => { b.onclick = () => { if (mine) return; mine = { n: S.n, to: b.dataset.duel }; room.send('msg', { t: 'duel', id: me.id, ...mine }); draw(); }; });
   const rd = app.querySelector('[data-rdy]'); if (rd) rd.onclick = () => { rd.disabled = true; rd.textContent = 'On attend la suite'; room.send('msg', { t: 'rdy', id: me.id, n: S.n }); };
   const go = app.querySelector('[data-go]'); if (go) go.onclick = () => { go.disabled = true; setTimeout(() => { go.disabled = false; }, 1500); room.send('msg', { t: 'go', id: me.id, phase: S.phase, n: S.n }); };
@@ -146,10 +150,17 @@ const verdict = (p) => {
 // Coup bas gagné après 3 bonnes réponses d'affilée
 const blow = (p) => {
   const ev = S.ev.length && !(S.q.duel && S.mode === 'tv') ? `<p class="alert">${S.ev.slice(-3).map(esc).join('<br>')}</p>` : '';
-  if (!p.tok) return ev;
-  if (!hit) return `${ev}<div class="blow"><p class="ye">Tu as un coup bas en réserve</p><div class="set"><button data-hit="steal">Voler 300 points</button>${S.n + 1 < S.total ? '<button data-hit="fog">Embrumer un écran</button>' : ''}</div></div>`;
-  const t = S.players.filter((x) => rival(x) && (hit === 'steal' ? !x.robbed && x.score > 0 : !x.fog));
-  return `${ev}<div class="blow"><p class="ye">${hit === 'steal' ? 'Tu voles qui ?' : 'Tu embrumes qui ?'}</p><div class="tg">${t.map((x) => `<button data-to="${esc(x.id)}">${creature(x.seed, x.color)}<span>${esc(x.name)}</span></button>`).join('') || '<p>Plus personne à viser.</p>'}</div><button data-hit="">Annuler</button></div>`;
+  return p.tok && targets('steal').length + targets('fog').length ? `${ev}<button data-use>Utiliser mon coup bas</button>` : ev;
+};
+const targets = (k) => S.players.filter((x) => rival(x) && (k === 'steal' ? !x.robbed && x.score > 0 : S.n + 1 < S.total && !x.fog));
+const tricky = (p) => S.phase === 'reveal' && p.tok > 0 && !kept && targets('steal').length + targets('fog').length > 0;
+// Un coup bas à jouer : tout l'écran pour lui, avec le résultat en une ligne au-dessus
+const trick = (p) => {
+  const q = S.q, right = q.reader === me.id || (q.res ? p.gain > 0 : q.rush ? net(p) > 0 : p.a === S.ok), t = hit ? targets(hit) : [];
+  return `${top(p)}${hit ? '' : `<div class="tres ${right ? 'good' : 'bad'}">${react(p, right)}<h1>${right ? 'Bien joué !' : 'Raté !'}</h1><span class="n">${signed(net(p))}</span></div>`}${hit || q.res || q.rush || right ? '' : `<p>C'était ${LETTERS[S.ok]}, ${esc(q.opts[S.ok])}</p>`}
+    <div class="blow full">${hit ? `<h1>${hit === 'steal' ? 'Tu voles qui ?' : 'Tu embrumes qui ?'}</h1><div class="tg ${t.length > 8 ? 'many' : ''}">${t.map((x) => `<button data-to="${esc(x.id)}">${creature(x.seed, x.color)}<span>${esc(x.name)}${hit === 'steal' ? `<small>${pts(x.score)}</small>` : ''}</span></button>`).join('')}</div>`
+    : `<h1>Tu as un coup bas !</h1><div class="cbs">${targets('steal').length ? '<button data-hit="steal"><b>Voler 300 points</b><small>Tu les prends à qui tu veux</small></button>' : ''}${targets('fog').length ? '<button data-hit="fog"><b>Embrumer un écran</b><small>Ses réponses sont floues 4 secondes à la prochaine question</small></button>' : ''}</div>`}</div>
+    <div class="sp"></div><p class="cen" data-hold></p>${hit ? '<button data-hit="">Retour</button>' : '<button data-keep>Le garder pour plus tard</button>'}`;
 };
 // Sans chrono, celui qui a lancé peut avancer si quelqu'un traîne
 const pass = () => (S.free && S.chef === me.id && TIMED.includes(S.phase) ? '<button class="pass" data-go>Continuer sans attendre</button>' : '');

@@ -119,4 +119,8 @@ input, .ph input, .mn input, .rep textarea, .rep input[type=email] { color: var(
 .ph .flag { margin: 6px 0 12px; } .ph .flag img { width: 128px; height: 96px; } .ph .flag ~ .pa.pa:not(.vo) { grid-auto-rows: minmax(52px, 1fr); gap: 9px; } .ph .flag ~ .pa .opt { padding-top: 6px; padding-bottom: 6px; } [data-theme=loteria] .ph .flag ~ .pa:not(.vo) .opt { min-height: 104px; padding: 16px; } .ph .tres ~ .flag img { width: 80px; height: 60px; }
 .tv .flag img { width: 22rem; height: 16.5rem; } .tv.question .fq.fq.fq { font-size: 4rem; } .tv.reveal .flag img { width: 14rem; height: 10.5rem; }
 .ph .up { text-align: center; font-size: 18px; font-weight: 700; margin: 2px 0 12px; }
+.blow.full { padding: 18px 16px; gap: 14px; } .blow.full h1 { font-size: 26px; text-align: center; margin: 0; }
+.cbs { display: grid; gap: 12px; } .cbs button { display: grid; gap: 4px; padding: 14px 12px; min-height: 84px; text-align: center; } .cbs b { font-size: 21px; } .cbs small { font-size: 16px; font-weight: 500; line-height: 1.25; }
+.blow.full .tg small { font-size: 15px; } .tg.many { grid-template-columns: repeat(4, 1fr); gap: 7px; } .tg.many .crea { width: 28px; height: 31px; } .tg.many button { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; border-radius: 14px; font-size: 14px; text-align: center; } .tg.many span { max-width: 100%; }
+.tv .hold { text-align: center; font-size: 2.6rem; font-weight: 700; color: var(--hl); }
 @media (min-width: 1600px) { body.home .ph.start { zoom: 1.25; height: 80vh; min-height: 0; } :root body.home .ph.start .hero { flex: none; margin: auto; } :root body.home .ph.start .hero .skull { height: 200px; } body > .mn { zoom: 1.3; } }

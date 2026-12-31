@@ -13,8 +13,11 @@ export const teamPills = (teams, tms) => (teams ? `<span class="tp">${tms.map((t
 export const teamEnd = (tms, team) => { const w = tms.filter((t) => t.rank === 1); return w.length > 1 ? 'Égalité\u00a0!' : w[0].i === team ? 'Ton équipe gagne\u00a0!' : `Les ${TEAMS[w[0].i].name} gagnent\u00a0!`; };
 export const face = (p, cls = '') => `<span class="fc ${cls}">${creature(p.seed, p.color)}<b>${esc(p.name)}</b></span>`;
 // Bas d'écran entre deux étapes : celui qui commande passe à la suite, les autres se disent prêts
-export const foot = (S, p, boss, label) => `<div class="ft"><p class="nxl"><span data-next></span><span class="cy" data-rd></span></p>${S.free ? '' : '<div class="nb"><i></i></div>'}
-  <div class="set">${boss ? `${S.free ? '' : `<button data-pause>${S.paused ? 'Reprendre' : 'Pause'}</button>`}<button class="go" data-go>${label}</button>` : `<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend la suite' : 'Je suis prêt'}</button>`}</div></div>`;
+const waited = (S) => { const l = Object.keys(S.hold || {}).map((id) => S.players.find((x) => x.id === id)?.name).filter(Boolean); return l.length > 2 ? `${l.length} coups bas se préparent` : l.length ? `Coup bas de ${esc(l.join(' et '))} en vue` : 'Coup bas !'; };
+// Le dernier coup bas joué, toujours visible, sinon ceux qu'on attend
+const news = (S) => { const e = S.game === 'quiz' && !S.q?.duel && S.ev?.length ? esc(S.ev[S.ev.length - 1]) : S.want ? waited(S) : ''; return e ? `<p class="cen"><b>${e}</b></p>` : ''; };
+export const foot = (S, p, boss, label) => `<div class="ft">${news(S)}<p class="nxl"><span data-next></span><span class="cy" data-rd></span></p>${S.free ? '' : '<div class="nb"><i></i></div>'}
+  <div class="set">${boss ? `${S.free ? '' : `<button data-pause>${S.paused ? 'Reprendre' : 'Pause'}</button>`}<button class="go" data-go ${S.want ? 'disabled' : ''}>${S.want ? 'Ça arrive' : label}</button>` : `<button class="go" data-rdy ${p.r ? 'disabled' : ''}>${p.r ? 'On attend la suite' : 'Je suis prêt'}</button>`}</div></div>`;
 export const endFoot = (S, boss) => (boss ? '<div class="ft"><div class="set"><button data-home>Autre jeu</button><button data-home="teams">Équipes</button></div><button class="go" data-go>On rejoue</button></div>'
   : `<div class="ft"><p class="cen"><b>${esc(S.players.find((x) => x.id === S.chef)?.name || 'Le chef')} choisit la suite...</b></p></div>`);
 // Pas encore dans la partie : on cherche, ou c'est complet. Toujours une sortie.

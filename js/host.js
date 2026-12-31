@@ -2,7 +2,7 @@ import { DECKS } from './banque/index.js';
 import { saw, heard, seenBy } from './vu.js';
 import { openRoom } from './net.js';
 import { pace } from './pace.js';
-import { score, ranking, pickQuestions, freshest, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, MAX_PLAYERS } from './rules.js';
+import { score, ranking, pickQuestions, freshest, plannedKind, tooClose, bluffOptions, bluffScores, whoScores, readerScore, duelScores, teamTotals, rushScore, RUSH_N, RUSH_MS, STEAL_PTS, hitWait, MAX_PLAYERS } from './rules.js';
 import { esc, pts, LETTERS, LEVELS, COLORS, store, shuffle, creature, petals, skull, stayAwake, TEAMS, signed, FREE_PTS } from './common.js';
 import { every, listen, onStop, nav, crewOf, chefOf } from './life.js';
 import { teamPills, flag, flagUrl } from './ui.js';
@@ -110,8 +110,11 @@ function onMsg(m) {
     if (m.k === 'steal' && !to.robbed && to.score > 0) {
       const v = Math.min(STEAL_PTS, to.score); to.score -= v; p.score += v; to.robbed = true; G.ev.push(`${p.name} vole ${v} points à ${to.name}`);
     } else if (m.k === 'fog' && !to.fog) { to.fog = p.name; G.ev.push(`${p.name} embrume l'écran de ${to.name}`); } else return;
-    p.tok--; p.hits++; p.seen = Date.now(); sfx.hit(); draw(); soon();
+    p.tok--; p.hits++; delete G.hold?.[m.id]; G.calm = Date.now() + 3000; // le temps que tout le monde voie qui s'est fait avoir
+    p.seen = Date.now(); sfx.hit(); draw(); soon();
+  } else if (m.t === 'keep' && p && G.phase === 'reveal' && m.n === G.n) { p.seen = Date.now(); if (G.hold?.[m.id]) { delete G.hold[m.id]; draw(); soon(); }
   } else if (m.t === 'rdy' && p && G.phase === 'reveal' && m.n === G.n) {
+    delete G.hold?.[m.id];
     p.seen = Date.now(); if (G.ready[m.id]) return;
     G.ready[m.id] = true; sfx.answer(); draw(); soon();
   } else if (p && chef()?.id === m.id) {
@@ -122,12 +125,16 @@ function onMsg(m) {
   }
 }
 
+// Ceux qui ont un coup bas à jouer et qu'on attend encore
+const holding = () => Object.keys(G.hold || {}).filter((id) => G.hold[id] > Date.now() && alive().some((p) => p.id === id));
+const busy = () => holding().length > 0 || (G.calm || 0) > Date.now();
+const preps = () => { const h = holding(); return h.length > 2 ? `${h.length} joueurs préparent` : `${h.map(nameOf).join(' et ')} ${h.length > 1 ? 'préparent' : 'prépare'}`; };
 function advance() {
-  if (G.phase === 'reveal') next();
+  if (G.phase === 'reveal') { if (!busy()) return next(); if (!G.want) { G.want = true; draw(); soon(); } }
   else if (free() && TIMED.includes(G.phase)) endPhase();
   else if (G.phase === 'podium') start(); // on rejoue, mêmes équipes et mêmes réglages
 }
-const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0, won: 0, lost: 0, duels: 0 });
+const blank = () => ({ score: 0, gain: 0, streak: 0, best: 0, time: 0, good: 0, tok: 0, lazy: false, fog: '', robbed: false, hits: 0, trapped: 0, reads: 0, won: 0, lost: 0, duels: 0 });
 const toQuiz = ([theme, level, text, a, note, , img]) => { const o = shuffle([0, 1, 2, 3]); return { kind: 'quiz', theme, level, text, note, img: img || null, opts: o.map((i) => a[i]), ok: o.indexOf(0) }; };
 // Mode jeunes : ses propres questions
 const deck = () => DECKS[G.young ? 1 : 0];
@@ -145,6 +152,7 @@ function start() {
   sfx.start(); commit();
 }
 function next() {
+  G.hold = {}; G.calm = 0; G.want = false;
   G.paused = false;
   if (G.n + 1 >= G.qs.length) { return finish(); }
   G.n++; G.answers = {}; G.ev = [];
@@ -187,6 +195,7 @@ function endPhase() {
   reveal();
 }
 function reveal() {
+  const had = Object.fromEntries(list().map((p) => [p.id, p.tok]));
   const q = cur(), votes = Object.fromEntries(Object.entries(G.answers).map(([id, a]) => [id, a.i]));
   if (q.kind === 'who' || q.kind === 'bluff') {
     const who = q.kind === 'who' && whoScores(votes), gain = who ? who.gain : bluffScores(q.opts, votes);
@@ -215,6 +224,11 @@ function reveal() {
     }
     const r = G.players[q.reader]; if (r) { r.gain = readerScore(gains); r.score += r.gain; }
   }
+  G.hold = {}; G.calm = 0; G.want = false;
+  for (const p of alive()) {
+    const fresh = p.tok > (had[p.id] || 0); if (fresh) p.lazy = false;
+    const w = list().some((x) => x !== p && !(G.teams && x.team === p.team)) ? hitWait(p, fresh) : 0; if (w) G.hold[p.id] = Date.now() + w;
+  }
   G.phase = 'reveal'; G.ready = {}; G.nextAt = Date.now() + waitMs(); sfx.reveal(); commit();
 }
 // Fin de partie : on ajoute les points au total du salon. La télé montre le podium, puis le total.
@@ -242,11 +256,14 @@ function tick() {
     const s = Math.max(0, Math.ceil(left / 1000));
     if (s !== lastSecond) { if (s <= 5 && s > 0) sfx.tick(); lastSecond = s; live(s); }
   } else if (G.phase === 'reveal') {
+    // Laissé passer sans rien toucher : on ne l'attendra plus, jusqu'au prochain coup bas gagné
+    for (const id of Object.keys(G.hold || {})) if (G.hold[id] <= now) { delete G.hold[id]; if (G.players[id]) G.players[id].lazy = true; draw(); soon(); }
+    if (G.want && !busy()) return next();
     if (G.paused) return;
     // Tout le monde est prêt : inutile d'attendre la fin du compte à rebours
     const here = alive(), all = here.length > 0 && here.every((p) => G.ready[p.id]);
     const bar = !local && app.querySelector('.nb i'); if (bar && !free()) bar.style.width = Math.max(0, ((G.nextAt - now) / waitMs()) * 100) + '%';
-    if ((!free() && now >= G.nextAt) || all) next(); else live(Math.ceil((G.nextAt - now) / 1000));
+    if (((!free() && now >= G.nextAt) || all) && !busy()) next(); else live(Math.max(0, Math.ceil((G.nextAt - now) / 1000)));
   }
 }
 function live(s) {
@@ -277,6 +294,7 @@ function state() {
       opts: ['read', 'bluff', 'pick'].includes(G.phase) ? [] : q.kind === 'who' ? q.opts : q.kind === 'bluff' ? q.opts.map((o) => ({ label: o.label, by: o.by })) : q.opts,
     } : null,
     ok: show ? q.ok : null,
+    hold: show ? Object.fromEntries(holding().map((id) => [id, G.hold[id] - Date.now()])) : {}, want: show && !!G.want,
     players: ranking(list()).map((p) => ({ id: p.id, name: p.name, seed: p.seed, color: p.color, score: p.score, team: p.team, won: p.won, lost: p.lost, gain: p.gain, r: !!(show && G.ready[p.id]), rank: p.rank, streak: p.streak, tok: p.tok, fog: p.fog, robbed: p.robbed, bad: q?.bad?.[p.id] || 0, ra: show && q.rush ? (G.answers[p.id]?.a || []).map((x) => x.i) : null, a: G.phase === 'rush' ? (acted(p) ? true : null) : q?.rush && show ? null : G.phase === 'pick' ? (G.answers[p.id] ? true : null) : G.phase === 'bluff' ? (q.lies[p.id] ? true : null) : G.answers[p.id] ? (show ? G.answers[p.id].i : true) : null, ms: show && G.answers[p.id] ? G.answers[p.id].ms : 0 })),
   };
 }
@@ -310,7 +328,7 @@ const head = (q) => `<header><span class="cy">${esc(q.theme)}${q.level ? ', ' + 
 const pass = () => (free() ? '<button class="pass" data-do="next">Continuer sans attendre</button>' : '');
 const timer = () => free() ? '' : `<div class="time"><span>Temps</span><div class="bar">${'<i></i>'.repeat(20)}</div><span class="sec" data-left></span></div>`;
 const doers = (t) => { const ps = list(); return `<div class="row" style="--k:${ps.length > 6 ? Math.min(8, Math.ceil(ps.length / (ps.length > 8 ? 2 : 1))) : Math.max(4, ps.length)}">${ps.map((p) => chip(p, `<small>${acted(p) ? t : '...'}</small>`)).join('')}</div>`; };
-const nextBar = () => `<footer>${free() ? '' : `<button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button>`}<div class="nx"><p><span>${free() ? `${esc(chef()?.name || '')} passe à la suite` : G.paused ? 'En pause' : `${G.n + 1 < G.qs.length ? 'Question suivante' : 'Podium'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p>${free() ? '' : `<div class="nb"><i></i></div>`}</div><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
+const nextBar = () => `${holding().length ? `<p class="hold">${esc(preps())} un coup bas...</p>` : ''}<footer>${free() ? '' : `<button data-do="pause">${G.paused ? 'Reprendre' : 'Pause'}</button>`}<div class="nx"><p><span>${free() ? `${esc(chef()?.name || '')} passe à la suite` : G.paused ? 'En pause' : `${G.n + 1 < G.qs.length ? 'Question suivante' : 'Podium'} dans <span class="ye" data-left></span> s`}</span><span>${Object.keys(G.ready).length} sur ${alive().length} prêts</span></p>${free() ? '' : `<div class="nb"><i></i></div>`}</div><button class="go" data-do="next">${G.n + 1 < G.qs.length ? 'Suivante' : 'Podium'}</button></footer>`;
 const special = () => {
   // Au-delà de 10 choix, on garde la vérité et ceux qui ont eu des votes
   const q = cur(), res = q.res.length > 10 ? q.res.filter((r) => r.ok || r.v.length) : q.res, n = res.length;

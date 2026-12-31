@@ -55,3 +55,8 @@ test('équipes', () => {
   assert.deepEqual(t.map((x) => [x.i, x.score, x.rank]), [[1, 750, 1], [0, 600, 2]]);
 });
 test('rafale', () => { assert.equal(rushScore(true, 0), 250); assert.equal(rushScore(true, 8000), 100); assert.equal(rushScore(false, 0), 0); });
+test('coup bas : la partie attend, sauf si on l\'a déjà laissé passer', async () => {
+  const { hitWait, HIT_NEW_MS, HIT_KEPT_MS } = await import('../js/rules.js');
+  assert.equal(hitWait({ tok: 0 }, false), 0); assert.equal(hitWait({ tok: 1 }, true), HIT_NEW_MS); assert.equal(hitWait({ tok: 1, lazy: true }, true), HIT_NEW_MS);
+  assert.equal(hitWait({ tok: 1 }, false), HIT_KEPT_MS); assert.equal(hitWait({ tok: 1, lazy: true }, false), 0);
+});
