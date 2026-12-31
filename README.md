@@ -81,3 +81,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Petit bac : thèmes dans `js/bac/themes.js`, règles dans `js/bac/rules.js`. Les réponses à vérifier sont envoyées à Wikipédia et au Wiktionnaire, sans nom de joueur (`js/bac/lookup.js`).
 - `npm test` vérifie les règles des deux jeux, le format des questions et les contrastes des thèmes.
 - `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), jsQR (Apache 2.0), polices Bagel Fat One, Figtree, Caprasimo, Bricolage Grotesque, Tilt Neon et Outfit (OFL).
+
+## Veille et secours
+- `etat.html` : test de bout en bout (site, serveur temps réel, compteurs). Le même test tourne sur un Mac avec `tools/veille.mjs`.
+- `secours/` : copie figée du jeu (commit c75dc52, 31 décembre 2026), à ouvrir si la version en ligne a un bug. Même serveur. Ne pas modifier à la main.
