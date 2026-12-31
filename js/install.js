@@ -5,7 +5,8 @@ const KEY = 'qm-inst';
 let ask = null, shown = false; // ask : la vraie fenêtre d'installation d'Android, quand le navigateur la propose
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; const b = document.querySelector('[data-inst]'); if (b) b.hidden = false; });
 addEventListener('appinstalled', () => { store.set(KEY, 1); ask = null; document.querySelector('.mn [data-later]')?.click(); });
-export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// En wifi local (tools/maison.mjs, sans https) : pas d'icône vers une adresse qui ne durera pas
+export const installed = () => !isSecureContext || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export function device(ua = navigator.userAgent, touch = navigator.maxTouchPoints) {
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1), android = /Android/.test(ua);
   if (!ios && !android || /TV|Tizen|Web0S/i.test(ua)) return null;

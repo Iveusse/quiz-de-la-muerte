@@ -85,3 +85,12 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 ## Veille et secours
 - `etat.html` : test de bout en bout (site, serveur temps réel, compteurs). Le même test tourne sur un Mac avec `tools/veille.mjs`.
 - `secours/` : copie figée du jeu (commit c75dc52, 31 décembre 2026), à ouvrir si la version en ligne a un bug. Même serveur. Ne pas modifier à la main.
+
+### Jouer sans internet, sur le wifi de la maison
+
+Un ordinateur avec Node 18 ou plus sert le jeu et le temps réel aux téléphones et à la télé du même wifi. Rien ne passe par GitHub ni Supabase.
+
+    mkdir -p ~/muerte && curl -L https://github.com/Iveusse/quiz-de-la-muerte/archive/refs/heads/main.tar.gz | tar xz -C ~/muerte --strip-components 1
+    caffeinate -i node ~/muerte/tools/maison.mjs
+
+La première ligne se lance une fois, tant qu'il y a internet. La seconde affiche l'adresse et un QR code. Sans internet, le petit bac ne vérifie plus les mots, le vote décide.
