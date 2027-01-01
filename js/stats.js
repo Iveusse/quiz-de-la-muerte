@@ -26,7 +26,7 @@ export async function showStats(app) {
     const s = await r.json(), n = (x) => pts(Number(x) || 0);
     const box = (big, name, rows) => `<section class="nb1"><strong>${n(big)}</strong><b>${name}</b>${rows.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join('')}</section>`;
     page(box(s.visiteurs, s.visiteurs > 1 ? 'visiteurs différents' : 'visiteur différent', [["Aujourd'hui", n(s.visiteurs_jour)], ['Sur 7 jours', n(s.visiteurs_7j)]])
-      + box(s.finies, s.finies > 1 ? 'parties jouées' : 'partie jouée', [["Aujourd'hui", n(s.finies_jour)], ['Sur 7 jours', n(s.finies_7j)], ['Quiz', n(s.quiz)], ['Petit bac', n(s.bac)], ['Lancées sans être finies', n(s.lancees - s.finies)], ['Joueurs par partie', s.joueurs_moyenne ? String(s.joueurs_moyenne).replace('.', ',') : '0']])
+      + box(s.finies, s.finies > 1 ? 'parties jouées' : 'partie jouée', [["Aujourd'hui", n(s.finies_jour)], ['Sur 7 jours', n(s.finies_7j)], ['Quiz', n(s.quiz)], ['Petit bac', n(s.bac)], ...(s.imposteur === undefined ? [] : [["L'imposteur", n(s.imposteur)]]), ['Lancées sans être finies', n(s.lancees - s.finies)], ['Joueurs par partie', s.joueurs_moyenne ? String(s.joueurs_moyenne).replace('.', ',') : '0']])
       + '<p>Compté depuis le 27 décembre 2026.</p>');
   } catch { page('<p>Impossible de lire les chiffres. Vérifie la connexion et réessaie.</p>'); }
 }

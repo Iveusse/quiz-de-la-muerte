@@ -20,4 +20,12 @@ export const RULES = {
     ['Chambrer', 'Touche 😂 à côté d\'une réponse, puis bombarde. Tout le monde le voit en direct.'],
     ['Le vol', 'Une fois par partie, au lieu de répondre, vole le mot d\'un autre. S\'il est valide, tu prends ses points.'],
     ['Pas d\'idée ?', 'Laisse vide, le thème est sauté.']] },
+  imposteur: { short: 'Tout le monde a le même mot secret, sauf un joueur. Donnez un indice chacun, puis votez pour le démasquer. À partir de 3.', list: [
+    ['Ton mot', "Garde le doigt appuyé pour le voir. L'imposteur n'a pas de mot, il ne connaît que la catégorie."],
+    ['Les indices', "Un seul mot chacun son tour, à voix haute ou au clavier. Trop clair, tu aides l'imposteur. Trop vague, on te soupçonne. Deux tours, un seul à partir de 9 joueurs."],
+    ['Le vote', "L'imposteur est démasqué s'il a plus de votes que chacun des autres. En cas d'égalité, il s'en sort."],
+    ['La dernière chance', "Démasqué, l'imposteur a 20 secondes pour trouver le mot secret."],
+    ['Points des joueurs', "1 000 si tu votes pour l'imposteur. 1 000 de plus pour tous s'il est démasqué sans trouver le mot."],
+    ["Points de l'imposteur", "3 000 s'il n'est pas démasqué, 2 000 s'il trouve le mot à la dernière chance."],
+    ['À distance', 'Choisis « Au clavier » dans les réglages. Un appel à côté rend la discussion plus drôle.']] },
 };

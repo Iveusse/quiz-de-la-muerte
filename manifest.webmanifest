@@ -1,7 +1,7 @@
 {
   "name": "Jeux de la muerte",
   "short_name": "La muerte",
-  "description": "Quiz et petit bac à plusieurs, chacun sur son téléphone.",
+  "description": "Quiz, petit bac et imposteur à plusieurs, chacun sur son téléphone.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

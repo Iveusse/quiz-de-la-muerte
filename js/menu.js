@@ -1,5 +1,5 @@
 import { esc, creature, lookPicker, bindLooks, saveMe } from './common.js';
-import { GAMES, nav, onStop, stopAll } from './life.js';
+import { GAMES, ofGame, nav, onStop, stopAll } from './life.js';
 import { qrSvg, share, siteUrl } from './invite.js';
 import { openReport } from './report.js';
 import { setSound, soundOn, unlock } from './sound.js';
@@ -28,7 +28,7 @@ function confirm(title, text, yes, run) {
 export function showRules(game) {
   const list = (k) => `<dl>${RULES[k].list.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
   const all = game && game !== 'salon' ? [game] : ['salon', ...Object.keys(GAMES)];
-  sheet(all.length > 1 ? 'Les règles' : `Règles du ${GAMES[game].toLowerCase()}`, all.map((k) => `${all.length > 1 ? `<h3>${k === 'salon' ? 'Le salon' : GAMES[k]}</h3>` : ''}${RULES[k].short ? `<p>${RULES[k].short}</p>` : ''}${list(k)}`).join(''));
+  sheet(all.length > 1 ? 'Les règles' : 'Règles ' + ofGame(game), all.map((k) => `${all.length > 1 ? `<h3>${k === 'salon' ? 'Le salon' : GAMES[k]}</h3>` : ''}${RULES[k].short ? `<p>${RULES[k].short}</p>` : ''}${list(k)}`).join(''));
 }
 export function addTv(code) {
   sheet('Ajouter une télé', `<ol class="stp"><li>Sur la télé ou l'ordinateur relié à la télé, ouvre<b>${esc(siteUrl().replace(/^https?:\/\//, ''))}</b></li><li>Choisis <b>Cet écran est la télé</b></li><li>Touche <b>Rejoindre un salon</b> et tape le code <strong>${esc(code)}</strong></li></ol><p>La télé prend le relais, personne ne rescanne. Les équipes et les points restent.</p><p>Si une partie est en cours, la télé se branche au retour au salon.</p>`);
@@ -55,6 +55,7 @@ export function openMenu(c) {
   const add = (label, run, cls = '') => items.push([label, run, cls]);
   if (chef && !salon) add('Revenir au salon', () => (S.phase === 'podium' ? c.send('salon') : confirm('Revenir au salon ?', "La partie en cours s'arrête pour tout le monde, et ses points ne comptent pas.", 'Arrêter la partie', () => c.send('salon'))));
   if (chef && S.game === 'quiz' && S.mode === 'tv' && S.phase !== 'podium') add(S.ontv ? 'Question aussi sur les téléphones' : 'Question seulement sur la télé', () => c.send('ontv', { v: !S.ontv }));
+  if (chef && S.game === 'imposteur' && ['word', 'clue', 'talk', 'vote'].includes(S.phase)) add('Annuler cette manche', () => confirm('Annuler la manche ?', "Un indice a trop parlé ? Le mot est dévoilé, personne ne marque, et une autre manche commence.", 'Annuler la manche', () => c.send('void')));
   if (chef && salon) add('Changer les équipes', () => c.teams());
   add("Inviter quelqu'un", () => invite(code));
   add('Voir les règles', () => showRules(S?.game), 'b');
