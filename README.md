@@ -74,7 +74,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Questions : écrites à la main (`js/questions.js`, `js/jeunes.js`, `js/banque/plus.js`), séries (`js/banque/series*.js`), drapeaux (`js/banque/drapeaux.js`, images flag-icons sous licence MIT), bluffs et « Qui de nous » (`js/extras.js`, `js/banque/surprises.js`). Tout est assemblé dans `js/banque/index.js`.
 - Mémoire des questions vues (`js/vu.js`) : chaque téléphone retient les siennes et les envoie au salon. Le tirage évite ce que les joueurs présents connaissent.
 - Avec une télé, réglage « La question s'affiche » : partout, télé et téléphones (par défaut), ou télé seulement. Le maître du jeu peut aussi changer depuis le menu, en pleine partie.
-- Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase.
+- Compteurs (`js/stats.js`) : visiteurs différents (un numéro au hasard par navigateur) et parties, sans nom ni réponse. Résultats sur https://iveusse.github.io/quiz-de-la-muerte/?stats. Données dans le schéma `muerte` du projet Supabase (`supabase/compteurs.sql`, à lancer avant `retours.sql` sur une base neuve).
 - Bluffs et « Qui de nous ? » dans `js/extras.js`.
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
 - Réactions du petit bac : émojis et limites dans `js/bac/react.js`. Pendant la vérification seulement, envoyées par paquets.
