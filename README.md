@@ -59,7 +59,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 
 ## Technique
 
-- Retours des joueurs (`js/report.js`) : commentaire, contexte, écran affiché et email facultatif (dans `infos`, effacé avec lui après 90 jours), rangés dans `muerte.reports` (`supabase/retours.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
+- Retours des joueurs (`js/report.js`) : commentaire, contexte, écran affiché et email facultatif (dans `infos`, effacé avec lui après 90 jours), rangés dans `muerte.reports` (`supabase/retours.sql`). L'effacement est fait chaque nuit par la base elle-même (`supabase/menage.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
 - Scanner (`js/scan.js`) : lecteur du navigateur s'il existe, sinon jsQR. L'image reste sur le téléphone.
 - Trois styles au choix sur chaque appareil : **Sucre** (par défaut), **Lotería** et **Néon**. Couleurs, polices et matières dans `skins.css`, têtes de mort dans `js/calavera.js`, liste dans `LOOKS` (`js/common.js`). `themes.css` contient ce qui est commun à tous.
 - Ajouter un jeu : une ligne dans `GAMES` (`js/life.js`), ses règles (`js/regles.js`), ses réglages (`js/salon/settings.js`) et son module dans `js/main.js`.
