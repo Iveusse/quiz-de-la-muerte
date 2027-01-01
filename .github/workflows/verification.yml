@@ -1,0 +1,34 @@
+# À chaque envoi : npm run compat, puis npm test. Ne publie rien et ne modifie rien dans le dépôt.
+name: Vérification
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: npm run compat
+      # Compat vient de remettre les fichiers à jour : npm test seul ne verrait plus un oubli.
+      # Empreinte de compat.html changée = oubli, donc échec. Sinon, c'est un outil (esbuild, postcss) qui a évolué : simple avertissement.
+      - name: Compat a-t-il changé des fichiers ?
+        run: |
+          changes=$(git status --porcelain)
+          if [ -z "$changes" ]; then echo "Rien n'a changé, la version pour vieux navigateurs est à jour."; exit 0; fi
+          { echo "### npm run compat a changé des fichiers"; echo '```'; echo "$changes"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- compat.html; then
+            echo "::warning title=Compat a changé des fichiers::Les sources n'ont pas bougé, un outil a sans doute changé de version. Rien d'urgent : lancer npm run compat et envoyer le résultat."
+          else
+            echo "::error title=Version pour vieux navigateurs pas à jour::Lancer npm run compat, puis envoyer les fichiers changés."
+            exit 1
+          fi
+      - run: npm test
+        if: ${{ !cancelled() }}
