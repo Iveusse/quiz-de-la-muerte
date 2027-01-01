@@ -5,7 +5,12 @@ export const every = (f, ms) => { const t = setInterval(f, ms); onStop(() => cle
 export const listen = (el, ev, f) => { el.addEventListener(ev, f); onStop(() => el.removeEventListener(ev, f)); };
 export const stopAll = () => { stops.splice(0).forEach((f) => f()); };
 
-export const GAMES = { quiz: 'Quiz', bac: 'Petit bac' };
+export const GAMES = { quiz: 'Quiz', bac: 'Petit bac', imposteur: "L'imposteur" };
+// Le nom dans une phrase : « Lancer le quiz », « Règles de l'imposteur »
+export const THE = { quiz: 'le quiz', bac: 'le petit bac', imposteur: "l'imposteur" };
+export const ofGame = (g) => ('de ' + THE[g]).replace('de le ', 'du ');
+// Nombre de joueurs qu'il faut pour lancer
+export const NEEDS = { imposteur: 3 };
 // Rempli par main.js :
 // nav.swap(jeu ou 'salon', { role: 'host' | 'table' | 'player', code, crew, tally, salon }) et nav.home()
 export const nav = {};

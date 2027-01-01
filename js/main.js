@@ -13,12 +13,14 @@ import * as quizHost from './host.js';
 import * as quizPlayer from './player.js';
 import * as bacHost from './bac/host.js';
 import * as bacPlayer from './bac/player.js';
+import * as impHost from './imposteur/host.js';
+import * as impPlayer from './imposteur/player.js';
 
-const MODS = { salon: { ...salonHost, ...salonPlayer }, quiz: { ...quizHost, ...quizPlayer }, bac: { ...bacHost, ...bacPlayer } };
+const MODS = { salon: { ...salonHost, ...salonPlayer }, quiz: { ...quizHost, ...quizPlayer }, bac: { ...bacHost, ...bacPlayer }, imposteur: { ...impHost, ...impPlayer } };
 const app = $('#app'), params = new URLSearchParams(location.search), code = params.get('p');
 applyTheme();
 countVisit();
-// Chaque jeu a sa feuille de style, une seule est active à la fois. Le salon prend celle du quiz.
+// Chaque jeu a sa feuille de style, une seule est active à la fois. Le salon et l'imposteur prennent celle du quiz.
 const dress = (game) => document.querySelectorAll('link[data-game]').forEach((l) => { l.media = l.dataset.game === (game === 'bac' ? 'bac' : 'quiz') ? 'all' : 'not all'; });
 
 // Passe du salon à un jeu et retour, sur place : le code, les joueurs, le son et le plein écran restent

@@ -1,7 +1,7 @@
 import { mineText } from '../vu.js';
 import { openRoom } from '../net.js';
 import { startHost } from './host.js';
-import { every, listen, onStop, nav, GAMES } from '../life.js';
+import { every, listen, onStop, nav, GAMES, THE, NEEDS } from '../life.js';
 import { totalList } from '../tally.js';
 import { probe } from '../report.js';
 import { qrSvg, share } from '../invite.js';
@@ -95,6 +95,7 @@ function draw(force) {
 const ICONS = {
   quiz: '<svg aria-hidden="true" viewBox="0 0 64 74"><path d="M37 4 9 42h18l-6 28 34-42H35Z"/></svg>',
   bac: '<svg aria-hidden="true" viewBox="0 0 64 74"><path d="M10 66 32 8l22 58M18 47h28"/></svg>',
+  imposteur: '<svg aria-hidden="true" viewBox="0 0 64 74"><path d="M5 24c9-6 18-4 27 2 9-6 18-8 27-2 1 18-5 28-14 28-6 0-9-6-13-6s-7 6-13 6C10 52 4 42 5 24Z"/><path d="M16 34h9M39 34h9"/></svg>',
 };
 const seg = (label, attr, opts, cur) => `<div class="sg"><p>${label}</p><div class="gm" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" ${attr(v)} aria-pressed="${v === cur}">${t}</button>`).join('')}</div></div>`;
 const opt = (label, k, name, cur = S.set[k]) => seg(label, (v) => `data-k="${k}" data-v='${JSON.stringify(v)}'`, OPTS[k].map((v) => [v, name(v)]), cur);
@@ -102,9 +103,10 @@ const yes = (v) => (v ? 'Oui' : 'Non');
 const teamText = () => { if (!S.teams) return 'Sans équipe'; if (S.players.some((p) => p.team < 0)) return `${S.teams} équipes`; return 'Équipes : ' + sizes(S.players, S.teams).join(S.teams > 2 ? ' / ' : ' contre '); };
 const asked = () => { const from = Object.keys(S.asks).filter((id) => S.asks[id] === me.id).map((id) => S.players.find((p) => p.id === id)).filter(Boolean)[0];
   return from ? `<div class="ask"><p><b>${esc(from.name)}</b> veut échanger sa place avec toi et te laisser les ${TEAMS[from.team]?.name || ''}.</p><div class="set"><button type="button" data-non="${esc(from.id)}">Non</button><button type="button" class="go" data-yes="${esc(from.id)}">D'accord</button></div></div>` : ''; };
-const evening = () => { if (!S.tot) return ''; const w = S.last ? `<p class="mut">Dernière partie, ${GAMES[S.last.game].toLowerCase()} : ${esc(S.last.who)}</p>` : '';
+const evening = () => { if (!S.tot) return ''; const w = S.last ? `<p class="mut">Dernière partie, ${THE[S.last.game]} : ${esc(S.last.who)}</p>` : '';
   return `<section class="ev1">${totalList(S.tot, me.id, 1)}${w}</section>`; };
 
+const few = () => S.players.filter((x) => !x.off).length < (NEEDS[S.pick] || 1);
 function hub(p) {
   const chief = S.players.find((x) => x.id === S.chef), head = bar('Salon ' + esc(code), helpBtn), T = S.teams && TEAMS[p.team];
   const crowd = `<div class="ppl">${S.players.map((x) => face(x, (x.off ? 'off ' : '') + (S.teams && x.team >= 0 ? 't' + x.team : ''))).join('')}</div>`;
@@ -113,14 +115,14 @@ function hub(p) {
     <div class="cmd"><p class="cen"><b>${esc(chief?.name || '')} choisit le jeu...</b></p>${S.teams ? `<button type="button" data-page="teams" class="${S.how === 'joueurs' && !T ? 'go' : ''}">${S.how === 'joueurs' ? (T ? "Changer d'équipe" : 'Choisir mon équipe') : 'Voir les équipes'}</button>` : ''}</div>`;
   return `${head}${asked()}<div class="inv1"><div class="qrp">${qrSvg(code)}</div><div><button type="button" data-share>Partager le lien</button>${S.mode === 'table' ? '<button type="button" data-tv>Ajouter une télé</button>' : '<p class="mut">La télé affiche le salon. Toi, tu commandes d\'ici.</p>'}</div></div>${crowd}
     <h2>On joue à quoi ?</h2><div class="gs">${Object.keys(GAMES).map((g) => `<button type="button" data-pick="${g}" aria-pressed="${g === S.pick}">${ICONS[g]}<b>${GAMES[g]}</b><span>${about(g, S.set)}</span></button>`).join('')}</div>${evening()}<div class="sp"></div>
-    <div class="cmd"><div class="set"><button type="button" data-page="teams">${teamText()}</button><button type="button" data-page="set">Réglages</button></div><button type="button" class="go" data-go>Lancer le ${GAMES[S.pick].toLowerCase()}</button></div>`;
+    <div class="cmd"><div class="set"><button type="button" data-page="teams">${teamText()}</button><button type="button" data-page="set">Réglages</button></div><button type="button" class="go" data-go ${few() ? 'disabled' : ''}>${few() ? `Il faut ${NEEDS[S.pick]} joueurs` : 'Lancer ' + THE[S.pick]}</button></div>`;
 }
 function setPage() {
-  const s = S.set, quiz = S.pick === 'quiz', sk = quiz ? 'secs' : 'bsecs', free = isFree(s);
-  const clock = seg('Chrono', (v) => (v === 0 ? 'data-k="free" data-v="true"' : `data-k="${sk}" data-v="${v}"`), [...(s.young ? [[0, 'Sans']] : []), ...OPTS[sk].map((v) => [v, v + ' s'])], free ? 0 : s[sk]);
+  const s = S.set, quiz = S.pick === 'quiz', imp = S.pick === 'imposteur', sk = quiz ? 'secs' : 'bsecs', free = isFree(s);
+  const clock = imp ? (s.young ? opt('Chrono', 'free', (v) => (v ? 'Sans' : 'Avec')) : '') : seg('Chrono', (v) => (v === 0 ? 'data-k="free" data-v="true"' : `data-k="${sk}" data-v="${v}"`), [...(s.young ? [[0, 'Sans']] : []), ...OPTS[sk].map((v) => [v, v + ' s'])], free ? 0 : s[sk]);
   return `${backBar(GAMES[S.pick])}<div class="card"><p>${RULES[S.pick].short}</p><button type="button" data-full>Toutes les règles</button></div>
     ${opt('Niveau', 'young', (v) => (v ? '8-20 ans' : 'Adultes'))}${clock}
-    ${quiz ? `${S.mode === 'tv' ? opt("La question s'affiche", 'qtv', (v) => (v ? 'Télé seulement' : 'Partout')) : ''}${opt('Questions', 'count', String)}${opt('Manches surprises', 'fun', yes)}${s.fun ? opt('Question lue à voix haute', 'aloud', yes) : ''}`
+    ${imp ? `${opt('Indices', 'oral', (v) => (v ? 'À voix haute' : 'Au clavier'))}<p class="mut">${s.oral ? 'Autour d\'une table, ou pendant un appel.' : 'Pour jouer à distance : les indices tapés s\'affichent chez tout le monde.'}</p>${opt('Manches', 'irounds', String)}` : quiz ? `${S.mode === 'tv' ? opt("La question s'affiche", 'qtv', (v) => (v ? 'Télé seulement' : 'Partout')) : ''}${opt('Questions', 'count', String)}${opt('Manches surprises', 'fun', yes)}${s.fun ? opt('Question lue à voix haute', 'aloud', yes) : ''}`
     : `${opt('Manches', 'rounds', String)}<div class="nt"><p>Thèmes de la première manche</p>${s.next.map((x, i) => `<select data-th="${i}" aria-label="Thème ${i + 1}">${[...themesOf(s.young)].sort((a, b) => a.localeCompare(b, 'fr')).map((y) => `<option ${y === x ? 'selected' : ''} ${y !== x && s.next.includes(y) ? 'disabled' : ''}>${esc(y)}</option>`).join('')}</select>`).join('')}<button type="button" data-mix>Tirer 5 autres thèmes</button></div>`}
     <div class="sp"></div><div class="cmd"><button type="button" class="go" data-back>C'est réglé</button></div>`;
 }

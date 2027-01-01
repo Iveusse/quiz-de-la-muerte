@@ -6,7 +6,8 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 // qui reçoit, et les autres téléphones n'ont pas besoin de ces messages. L'hôte annonce dans "state" (pv) les lignes qu'il
 // écoute. Tant qu'elle n'y est pas, ou si elle tombe, le joueur repasse par le canal commun.
 const PV_MS = 8000, MAX_PV = 24;
-export function openRoom(code, { onState, onMsg, onStatus, me }) {
+// Secrets (le mot de l'imposteur) : l'hôte les envoie sur la ligne directe, jamais dans "state", que tout le monde reçoit.
+export function openRoom(code, { onState, onMsg, onSecret, onStatus, me }) {
   const client = new RealtimeClient(SUPABASE_URL.replace(/^http/, 'ws') + '/realtime/v1', { params: { apikey: SUPABASE_KEY } });
   const topic = 'quiz-muerte-' + code, timers = new Set(), lines = new Map();
   let closed = false, heard = 0;
@@ -39,8 +40,9 @@ export function openRoom(code, { onState, onMsg, onStatus, me }) {
   };
   const main = keep(topic, [
     ...(onState ? [['state', (s) => { heard = me && s?.pv?.includes(me) ? Date.now() : 0; if (s) delete s.pv; onState(s); }]] : []),
+    ...(onSecret ? [['secret', (m) => { if (m?.to === me) onSecret(m); }]] : []),
     ...(onMsg ? [['msg', got]] : [])], (ok) => onStatus?.(ok));
-  const direct = me ? keep(`${topic}-${me}`, []) : null;
+  const direct = me ? keep(`${topic}-${me}`, onSecret ? [['secret', onSecret]] : []) : null;
   const put = (line, event, payload) => { if (line.ready && line.ch) line.ch.send({ type: 'broadcast', event, payload }); };
   return {
     send(event, payload) {
@@ -48,6 +50,8 @@ export function openRoom(code, { onState, onMsg, onStatus, me }) {
       else if (direct?.ready && Date.now() - heard < PV_MS) put(direct, event, payload);
       else put(main, event, me ? { ...payload, pv: 1 } : payload);
     },
+    // wide : la ligne directe ne répond pas, on passe par le canal commun. Seul le téléphone visé l'affiche.
+    tell(id, payload, wide) { const l = lines.get(id); if (l?.ready && !wide) put(l, 'secret', payload); else if (wide) put(main, 'secret', { ...payload, to: id }); },
     close() { closed = true; timers.forEach(clearTimeout); client.disconnect(); },
   };
 }

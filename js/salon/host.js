@@ -6,7 +6,7 @@ import { MAX_PLAYERS } from '../rules.js';
 import { themesOf } from '../bac/themes.js';
 import { pickThemes, NB } from '../bac/rules.js';
 import { esc, pts, COLORS, TEAMS, store, shuffle, creature, skull, stayAwake, cycleLook, themeLabel } from '../common.js';
-import { every, listen, onStop, stopAll, nav, crewOf, chefOf, GAMES, ALIVE_MS } from '../life.js';
+import { every, listen, onStop, stopAll, nav, crewOf, chefOf, GAMES, THE, NEEDS, ALIVE_MS } from '../life.js';
 import { newTally, totals } from '../tally.js';
 import { sfx, unlock, setSound, soundOn } from '../sound.js';
 import { deal, canJoin, level, smallest, trade } from './teams.js';
@@ -24,7 +24,7 @@ export const savedGame = () => fresh(store.get(SAVE, null));
 export function startHost(root, resume, table = null, from = null) {
   app = root; local = table; online = false; lastTick = Date.now(); swapped = from ? Date.now() : 0; given = null; unlock(); stayAwake();
   if (!local) document.body.className = 'host';
-  G = (resume && savedGame()) || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', players: {}, order: 0, teams: 0, how: 'hasard', pick: store.get('last-game', 'quiz') === 'bac' ? 'bac' : 'quiz', set: loadSet(), boss: null, last: null };
+  G = (resume && savedGame()) || { code: from?.code || String(Math.floor(1000 + Math.random() * 9000)), phase: 'lobby', players: {}, order: 0, teams: 0, how: 'hasard', pick: Object.hasOwn(GAMES, store.get('last-game', 'quiz')) ? store.get('last-game', 'quiz') : 'quiz', set: loadSet(), boss: null, last: null };
   if (from) {
     Object.assign(G, from.salon);
     for (const c of from.crew) { G.players[c.id] = { ...c }; G.order = Math.max(G.order, c.joined); }
@@ -85,7 +85,7 @@ function onMsg(m) {
   else if (m.t === 'theme' && Number.isInteger(m.i) && m.i >= 0 && m.i < NB) {
     if (m.v && (!themesOf(G.set.young).includes(m.v) || G.set.next.includes(m.v))) return;
     G.set.next = G.set.next.map((t, j) => (j === m.i ? m.v || pickThemes(themesOf(G.set.young).filter((x) => !G.set.next.includes(x)), 1, [], shuffle)[0] : t));
-  } else if (m.t === 'pick' && GAMES[m.g]) { G.pick = m.g; store.set('last-game', m.g); }
+  } else if (m.t === 'pick' && Object.hasOwn(GAMES, m.g)) { G.pick = m.g; store.set('last-game', m.g); }
   else if (m.t === 'teams' && [0, 2, 3, 4].includes(m.v)) { G.teams = m.v; G.asks = {}; if (G.how === 'hasard') deal(l, m.v, shuffle); else for (const x of l) x.team = -1; }
   else if (m.t === 'how' && ['hasard', 'joueurs'].includes(m.v)) { G.how = m.v; G.asks = {}; settle(); }
   else if (m.t === 'deal' && n) { G.asks = {}; deal(l, n, shuffle); sfx.start(); }
@@ -97,7 +97,7 @@ function onMsg(m) {
   changed();
 }
 function launch() {
-  const crew = alive(); if (!crew.length) return;
+  const crew = alive(); if (crew.length < (NEEDS[G.pick] || 1)) return;
   // Moins de joueurs que d'équipes : une équipe vide n'a pas de sens
   const teams = Math.min(G.teams, crew.length) < 2 ? 0 : Math.min(G.teams, crew.length);
   store.set(SAVE, null); // la suite est sauvegardée par le jeu
@@ -147,6 +147,6 @@ function draw() {
     : G.teams ? `<div class="tcs n${G.teams}">${TEAMS.slice(0, G.teams).map((t, i) => `<section style="--c:${t.color}"><h2>${t.name}</h2><div>${ps.filter((p) => p.team === i).map(chip).join('')}</div></section>`).join('')}</div>${wait.length ? `<p class="cy">Sans équipe : ${wait.map((p) => esc(p.name)).join(', ')}</p>` : ''}`
       : `<div class="pls">${ps.map(chip).join('')}</div>`}
       ${c ? `<p class="big"><b>${esc(c.name)}</b> choisit le jeu. Pour l'instant : <b class="ye">${GAMES[G.pick]}</b>, ${about(G.pick, G.set)}</p>` : ''}
-      ${G.last ? `<p class="cy">Dernière partie, ${GAMES[G.last.game].toLowerCase()} : ${esc(G.last.who)}</p>` : ''}</div></div>
+      ${G.last ? `<p class="cy">Dernière partie, ${THE[G.last.game]} : ${esc(G.last.who)}</p>` : ''}</div></div>
     <footer class="tvf"><button data-do="sound">Son : ${soundOn() ? 'oui' : 'non'}</button><button data-do="look">${themeLabel()}</button><button data-do="full">Plein écran</button><button data-do="quit">Quitter</button></footer></main>${online ? '' : '<div class="net">Connexion en cours...</div>'}`;
 }

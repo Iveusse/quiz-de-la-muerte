@@ -1,6 +1,6 @@
 # Jeux de la muerte
 
-Deux jeux à plusieurs, chacun sur son téléphone, avec ou sans télé : le **quiz** de culture générale et le **petit bac**.
+Trois jeux à plusieurs, chacun sur son téléphone, avec ou sans télé : le **quiz** de culture générale, le **petit bac** et **l'imposteur**.
 
 **Jouer** : https://iveusse.github.io/quiz-de-la-muerte/
 
@@ -25,10 +25,11 @@ Réglées dans le salon, valables pour tous les jeux (`js/salon/teams.js`). De 2
 
 ### Mode jeunes, de 8 à 20 ans
 
-Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux jeux et reste retenu sur l'appareil.
+Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour tous les jeux et reste retenu sur l'appareil.
 
 - **Quiz** : ses propres questions, du primaire au lycée, et des surprises sans alcool ni sujets d'adultes (`js/jeunes.js`). Le barème et les manches surprises ne changent pas.
 - **Petit bac** : des thèmes plus simples (`YOUNG_THEMES` dans `js/bac/themes.js`), et pas de K, Q, U, W, X, Y ni Z.
+- **L'imposteur** : sa propre liste de mots, simples dès 8 ans (`YOUNG_WORDS` dans `js/imposteur/mots.js`).
 - **Sans chrono** : le réglage « Chrono : non » n'existe que dans ce mode. Chaque étape finit quand tout le monde a répondu. Une bonne réponse vaut 500 points, sans bonus de vitesse. La télé et celui qui commande ont un bouton « Continuer sans attendre ».
 
 ## Règles du quiz
@@ -57,6 +58,20 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - **Voler** : une fois par partie, au lieu de répondre à un thème, on choisit un joueur sans voir son mot. Si son mot est valide, on prend ses points et il a 0. Sinon le vol est perdu. Plusieurs voleurs sur le même mot se partagent les points, et on ne peut rien voler à un voleur.
 - **Rien à dire ?** On laisse vide. Un thème où personne n'a répondu est sauté à la vérification.
 
+## Règles de l'imposteur
+
+Tout le monde reçoit le même mot secret, sauf un joueur, qui ne connaît que la catégorie. De 3 à 16 joueurs, en 3, 5 ou 8 manches.
+
+- **Le mot** : il ne s'affiche que doigt appuyé, et le bouton a la même allure pour tous. On peut le revoir à tout moment.
+- **Les indices** : un seul mot chacun, dans un ordre tiré au hasard, 30 secondes par indice. Deux tours, un seul à partir de 9 joueurs. L'imposteur peut commencer : sinon le premier à parler serait innocenté.
+- **Réglage « Indices »** : à voix haute, ou au clavier pour jouer à distance. Au clavier, le jeu refuse plusieurs mots, un indice déjà donné et le mot secret. Il ne refuse jamais le mot secret à l'imposteur, ce serait le lui donner.
+- **Le vote** : une minute de discussion, puis 30 secondes pour voter. L'imposteur est démasqué s'il a plus de voix que chacun des autres. Égalité : il s'en sort.
+- **Dernière chance** : démasqué, il a 20 secondes pour taper le mot. Une lettre fausse passe dans un mot de 5 lettres ou plus.
+- **Points, sans bonus de vitesse** : bon vote 1 000, même si l'imposteur s'en sort. Démasqué sans trouver le mot : 1 000 de plus pour tous les autres. L'imposteur gagne 3 000 s'il s'en sort, 2 000 s'il trouve le mot.
+- **Équipes** : chacun joue pour soi, les points vont à l'équipe.
+- **Tirage** : au hasard, avec deux fois moins de chances pour ceux qui ont déjà été imposteur dans la partie.
+- **Manche annulée**, sans points et rejouée : l'imposteur part avant le vote (25 secondes d'absence), il reste moins de 3 joueurs, ou celui qui commande l'annule dans le menu.
+
 ## Technique
 
 - Retours des joueurs (`js/report.js`) : commentaire, contexte, écran affiché et email facultatif (dans `infos`, effacé avec lui après 90 jours), rangés dans `muerte.reports` (`supabase/retours.sql`). L'effacement est fait chaque nuit par la base elle-même (`supabase/menage.sql`). L'écran est du HTML : pour le revoir, le remettre dans une page avec `themes.css` et la feuille du jeu, JavaScript coupé.
@@ -65,6 +80,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Ajouter un jeu : une ligne dans `GAMES` (`js/life.js`), ses règles (`js/regles.js`), ses réglages (`js/salon/settings.js`) et son module dans `js/main.js`.
 - Barre du haut, menu et bas d'écran communs : `js/ui.js`, `js/menu.js` et `salon.css`.
 - Le quiz est dans `js/` et `style.css`, le petit bac dans `js/bac/` et `bac.css`. `js/main.js` choisit le jeu, `js/life.js` arrête proprement un jeu avant d'ouvrir l'autre.
+- L'imposteur est dans `js/imposteur/`, avec la feuille du quiz. Le mot et le rôle ne sont jamais dans l'état envoyé à tous : chaque téléphone réclame le sien (`need`) et le reçoit sur sa ligne directe (`tell` dans `js/net.js`). Si elle ne marche pas après 3 essais, il passe par le canal commun, et seul le téléphone visé l'affiche.
 - Site statique sans étape de build. L'écran de la télé (ou le téléphone de celui qui lance) tient la partie, sauvegardée dans son navigateur.
 - Les échanges passent par Supabase Realtime (messages éphémères), réglé dans `js/config.js`.
 - Réseau (`js/net.js`, `js/pace.js`) : Supabase Realtime, offre gratuite (100 messages par seconde, 200 appareils, 2 millions de messages par mois, un message compté par appareil qui reçoit). Chaque joueur parle à l'hôte sur une ligne directe, avec repli sur le canal commun. L'hôte regroupe ses envois. Mesuré en simulation : environ 6 messages par seconde à 8 joueurs, 14 à 16 joueurs avec télé.
@@ -79,7 +95,7 @@ Le réglage « Niveau : 8-20 ans » se choisit dans le salon, vaut pour les deux
 - Questions dans `js/questions.js` : `[thème, difficulté 1 à 3, question, [bonne, fausse, fausse, fausse], explication]`.
 - Réactions du petit bac : émojis et limites dans `js/bac/react.js`. Pendant la vérification seulement, envoyées par paquets.
 - Petit bac : thèmes dans `js/bac/themes.js`, règles dans `js/bac/rules.js`. Les réponses à vérifier sont envoyées à Wikipédia et au Wiktionnaire, sans nom de joueur (`js/bac/lookup.js`).
-- `npm test` vérifie les règles des deux jeux, le format des questions et les contrastes des thèmes.
+- `npm test` vérifie les règles des trois jeux, le format des questions et les contrastes des thèmes.
 - `vendor/` : @supabase/realtime-js (MIT), qrcode-generator (MIT), jsQR (Apache 2.0), polices Bagel Fat One, Figtree, Caprasimo, Bricolage Grotesque, Tilt Neon et Outfit (OFL).
 
 ## Veille et secours
